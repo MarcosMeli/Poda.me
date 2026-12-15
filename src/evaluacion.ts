@@ -52,6 +52,7 @@ const DESCRIPCION: Record<string, string> = {
   codominante: 'Guía codominante: compite con la guía principal y forma una horqueta débil.',
   cruzada: 'Rama cruzada: atraviesa la copa y roza a otras ramas.',
   debil: 'Tallo débil: más fino que un lápiz, no va a dar buenas flores.',
+  sobresale: 'Rama que se sale de la forma recortada.',
 };
 
 export function inclinacion(rama: Rama, normal: THREE.Vector3) {
@@ -81,7 +82,13 @@ export function evaluarCorte({ rama, t, normal, prioritariasPendientes, especie 
   {
     let puntos: number;
     let texto: string;
-    if (especial) {
+    if (categoria === 'sobresale') {
+      puntos = tipoCorte === 'despunte' ? 30 : 15;
+      texto =
+        tipoCorte === 'despunte'
+          ? 'Rama que se salía de la forma: bien elegida para recortar.'
+          : 'Rama que se salía de la forma. Alcanzaba con recortarla al contorno, no hacía falta sacarla entera.';
+    } else if (especial) {
       if (tipoCorte === 'raleo') {
         puntos = 30;
         texto = `${DESCRIPCION[categoria]} Bien elegida.`;
@@ -232,7 +239,20 @@ export function evaluarCorte({ rama, t, normal, prioritariasPendientes, especie 
     let puntos: number;
     let texto: string;
     const regla = especie.reglas[categoria];
-    if (especial) {
+    if (categoria === 'sobresale' && especie.forma && tipoCorte === 'despunte') {
+      const d = puntoEn(rama, t).distanceTo(especie.forma.centro) - especie.forma.radio;
+      const cm = Math.round(Math.abs(d) * 100);
+      if (Math.abs(d) <= 0.05) {
+        puntos = 10;
+        texto = `Cortaste justo en el contorno de la bola. ${regla ?? ''}`;
+      } else if (d > 0) {
+        puntos = 4;
+        texto = `Quedó sobresaliendo ${cm} cm de la bola. Recortá más cerca del contorno.`;
+      } else {
+        puntos = 5;
+        texto = `Cortaste ${cm} cm adentro de la bola: va a quedar un hueco en la forma.`;
+      }
+    } else if (especial) {
       puntos = 10;
       texto = regla ?? DESCRIPCION[categoria] ?? '';
     } else if (lider) {

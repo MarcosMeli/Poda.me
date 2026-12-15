@@ -3,38 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#121a16">
 <title>Guía de poda · Poda.Me</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✂️</text></svg>">
 <style>
-  :root{--verde:#2f6b3a;--verde-claro:#e8f2e6;--texto:#1f2a1f;--gris:#5b665b;--borde:#cfdccb;--ok:#2f7d32;--mal:#b3261e;--fondo:#fbfcf8}
+  :root{color-scheme:dark;--verde:#6fcf7f;--verde-osc:#1f4a2a;--verde-claro:#1b2a1f;--texto:#e3ebe3;--gris:#9fb0a1;--borde:#2c3a2f;--ok:#6fcf7f;--mal:#ff7b72;--fondo:#121a16;--tarjeta:#172019}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texto);background:var(--fondo);line-height:1.6}
-  header{background:var(--verde);color:#fff;padding:2.5rem 1.25rem 2rem}
+  header{background:var(--verde-osc);color:#fff;padding:2.5rem 1.25rem 2rem}
   header h1{margin:0 0 .4rem;font-size:clamp(1.8rem,5vw,2.6rem)}
   header p{margin:0;max-width:46rem;opacity:.92}
-  nav{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid var(--borde);overflow-x:auto;white-space:nowrap}
+  nav{position:sticky;top:0;z-index:2;background:var(--tarjeta);border-bottom:1px solid var(--borde);overflow-x:auto;white-space:nowrap}
   nav a{display:inline-block;padding:.75rem 1rem;color:var(--verde);text-decoration:none;font-weight:600;font-size:.95rem}
   nav a:hover{background:var(--verde-claro)}
   main{max-width:52rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}
   h2{color:var(--verde);margin-top:3rem;padding-top:.5rem;border-top:2px solid var(--verde-claro)}
   h3{margin-bottom:.3rem}
-  .regla{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:1rem 1.25rem;margin:1.25rem 0}
+  .regla{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:1rem 1.25rem;margin:1.25rem 0}
   .regla h3{margin-top:0}
-  .regla .num{display:inline-block;background:var(--verde);color:#fff;border-radius:999px;width:1.8rem;height:1.8rem;text-align:center;line-height:1.8rem;margin-right:.5rem;font-size:.9rem}
+  .regla .num{display:inline-block;background:var(--verde-osc);color:#fff;border-radius:999px;width:1.8rem;height:1.8rem;text-align:center;line-height:1.8rem;margin-right:.5rem;font-size:.9rem}
   .comparar{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:.75rem}
   @media (max-width:560px){.comparar{grid-template-columns:1fr}}
   .si,.no{border-radius:8px;padding:.6rem .8rem;font-size:.95rem}
-  .si{background:#eaf5ea;border-left:4px solid var(--ok)}
-  .no{background:#fbeceb;border-left:4px solid var(--mal)}
+  .si{background:#183322;border-left:4px solid var(--ok)}
+  .no{background:#3a1d1c;border-left:4px solid var(--mal)}
   .si strong{color:var(--ok)} .no strong{color:var(--mal)}
-  figure.captura{margin:1rem 0;border:2px dashed var(--borde);border-radius:10px;background:#f3f6f1;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--gris);font-size:.9rem;padding:1rem}
+  figure.captura{margin:1rem 0;border:2px dashed var(--borde);border-radius:10px;background:var(--tarjeta);aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--gris);font-size:.9rem;padding:1rem}
   figure.captura:has(img){border:0;background:none;aspect-ratio:auto;display:block;padding:0}
   figure.captura img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
   figure.captura figcaption{font-size:.88rem;color:var(--gris);margin-top:.4rem;text-align:left}
   .antes-despues{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
   @media (max-width:560px){.antes-despues{grid-template-columns:1fr}}
   .tip{background:var(--verde-claro);border-radius:10px;padding:.8rem 1rem;margin:1rem 0}
-  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.95rem;background:#fff}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.95rem;background:var(--tarjeta)}
   th,td{border:1px solid var(--borde);padding:.55rem .7rem;text-align:left;vertical-align:top}
   th{background:var(--verde-claro)}
   .tabla-scroll{overflow-x:auto}
@@ -200,6 +202,16 @@
     <li><strong>Aclarar, no despuntar:</strong> es mejor sacar ramas enteras que acortar muchas puntas, porque el despunte provoca rebrotes densos que cierran la copa.</li>
     <li><strong>Con moderación:</strong> crece lento, así que nunca saques más de un cuarto de la copa por año.</li>
   </ul>
+
+  <h3>🌳 Olea texana (Ligustrum japonicum 'Texanum')</h3>
+  <figure class="captura"><img src="img/olea-texana.jpg" alt="Olea texana como arbolito de tronco limpio con la copa recortada en bola" loading="lazy" width="1200" height="700"><figcaption>En el juego, la olea texana es un arbolito con la copa en bola. Hay que recortar las ramas que se salen de la forma y sacar los brotes del tronco.</figcaption></figure>
+  <p>Es un arbusto de hoja perenne, brillante y densa, que se usa mucho en cercos, bolas y arbolitos de tronco limpio. Tolera muy bien la poda de forma.</p>
+  <ul>
+    <li><strong>Cuándo:</strong> una poda de forma a fines del invierno y recortes livianos durante la temporada de crecimiento, cuando la forma se desdibuja.</li>
+    <li><strong>Mantener la forma:</strong> las ramas que se salen del contorno se recortan <strong>a la altura de la forma</strong>, justo sobre una yema. Ni más afuera, porque sigue sobresaliendo, ni muy adentro, porque deja un hueco.</li>
+    <li><strong>Tronco limpio:</strong> en un arbolito, todo brote que sale del tronco por debajo de la copa se saca desde su base.</li>
+    <li><strong>Adentro de la bola:</strong> sacá la madera seca y las ramas que la cruzan para que entre algo de luz y no se pudra el interior.</li>
+  </ul>
 </section>
 
 <section id="florales">
@@ -231,11 +243,11 @@
     <tr><td>Ubicación</td><td>Distancia a la yema (5 a 10 mm) o al cuello de la rama</td><td>25</td></tr>
     <tr><td>Ángulo</td><td>Inclinación entre 30° y 45°, alejándose de la yema</td><td>20</td></tr>
     <tr><td>Orientación</td><td>La yema que queda mira hacia afuera</td><td>15</td></tr>
-    <tr><td>Reglas de la especie</td><td>Reglas propias de cada planta: hijuelos debajo del injerto en el limonero, no descopar el liquidámbar, dejar los tallos del rosal entre 30 y 50 cm</td><td>10</td></tr>
+    <tr><td>Reglas de la especie</td><td>Reglas propias de cada planta: hijuelos debajo del injerto en el limonero, no descopar el liquidámbar, recortar la olea texana justo en el contorno de la bola, dejar los tallos del rosal entre 30 y 50 cm</td><td>10</td></tr>
   </table>
   </div>
   <p>Después de cada corte vas a ver el puntaje y una explicación de qué estuvo bien y qué se puede mejorar. Si no sabés por dónde empezar, pedí una <strong>pista</strong>: te va a resaltar la próxima rama prioritaria, a cambio de algunos puntos.</p>
-  <p>En el <strong>modo contra reloj</strong> el puntaje global combina la calidad promedio de los cortes, si sacaste las ramas prioritarias y si te mantuviste dentro del límite de la especie (25% en el limonero, el olivo y el liquidámbar, 75% en la poda de invierno del rosal).</p>
+  <p>En el <strong>modo contra reloj</strong> el puntaje global combina la calidad promedio de los cortes, si sacaste las ramas prioritarias y si te mantuviste dentro del límite de la especie (25% en el limonero, el olivo y el liquidámbar, 35% en la olea texana, 75% en la poda de invierno del rosal).</p>
 </section>
 
 </main>
