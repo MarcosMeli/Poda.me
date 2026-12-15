@@ -15,7 +15,8 @@ export function crearEscena(canvas: HTMLCanvasElement) {
   escena.fog = new THREE.Fog(0xcfe6f5, 12, 30);
 
   const camara = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
-  camara.position.set(0, ALTURA_OJOS, 3);
+  camara.position.set(0.4, ALTURA_OJOS, 2.3);
+  escena.add(camara); // la tijera va colgada de la cámara
 
   // Luces: cielo + sol con sombras
   escena.add(new THREE.HemisphereLight(0xffffff, 0x6d8a4a, 1.2));
@@ -39,15 +40,16 @@ export function crearEscena(canvas: HTMLCanvasElement) {
 
   // Controles: girar alrededor del árbol y acercarse (mouse y táctil)
   const controles = new OrbitControls(camara, canvas);
-  controles.target.set(0, 1.4, 0);
+  controles.target.set(0, 1.05, 0);
   controles.enableDamping = true;
   controles.enablePan = false;
-  controles.minDistance = 0.6;
-  controles.maxDistance = 5;
+  controles.minDistance = 0.35;
+  controles.maxDistance = 4;
   controles.minPolarAngle = Math.PI * 0.2;
-  controles.maxPolarAngle = Math.PI * 0.55; // no meterse debajo del suelo
+  controles.maxPolarAngle = Math.PI * 0.62; // no meterse debajo del suelo
   controles.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
+  const alRedimensionar: ((aspecto: number) => void)[] = [];
   const ajustarTamano = () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -56,6 +58,7 @@ export function crearEscena(canvas: HTMLCanvasElement) {
     // En pantallas verticales (celular) abrimos el campo de visión para que entre el árbol
     camara.fov = camara.aspect < 1 ? 75 : 60;
     camara.updateProjectionMatrix();
+    alRedimensionar.forEach((f) => f(camara.aspect));
   };
   window.addEventListener('resize', ajustarTamano);
   ajustarTamano();
@@ -70,5 +73,10 @@ export function crearEscena(canvas: HTMLCanvasElement) {
     });
   };
 
-  return { renderer, escena, camara, controles, iniciar };
+  const enRedimension = (f: (aspecto: number) => void) => {
+    alRedimensionar.push(f);
+    f(camara.aspect);
+  };
+
+  return { renderer, escena, camara, controles, iniciar, enRedimension };
 }
