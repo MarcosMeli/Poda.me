@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './estilos.css';
 import { crearEscena } from './escena';
-import { ArbolVisual, distanciaAlCuello, generarLimonero, largoDe, type Rama } from './arbol';
+import { ArbolVisual, distanciaAlCuello, generarLimonero, largoDe, puntoEn, radioEn, type Rama } from './arbol';
 import { evaluarCorte, type Evaluacion } from './evaluacion';
 import { Interaccion, type Estado } from './interaccion';
 import { Tijera } from './tijera';
@@ -10,7 +10,7 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)
 
 const canvas = $<HTMLCanvasElement>('#escena');
 const { escena, camara, controles, iniciar, enRedimension } = crearEscena(canvas);
-const tijera = new Tijera(camara);
+const tijera = new Tijera(camara, escena);
 enRedimension((a) => tijera.ajustar(a));
 
 // ---------- estado del juego ----------
@@ -57,11 +57,17 @@ const esTactil = matchMedia('(pointer: coarse)').matches;
 function actualizarAyuda(estado: Estado) {
   const ayuda = $('#ayuda');
   const panel = $('#angulo');
+  if (estado.tipo === 'fijado') {
+    const n = interaccion.normalActual();
+    if (n) tijera.colocarEnCorte(puntoEn(estado.rama, estado.t), n, radioEn(estado.rama, estado.t));
+  } else {
+    tijera.volverAMano();
+  }
   if (estado.tipo === 'apuntando') {
     panel.hidden = true;
     ayuda.textContent = esTactil
-      ? 'Arrastrá para girar · Pellizcá para acercarte · Tocá una rama para fijar el corte'
-      : 'Arrastrá para girar · Rueda para acercarte · Pasá el mouse por una rama y hacé click para fijar el corte';
+      ? 'Arrastrá para girar · Pellizcá para acercarte · Dos dedos para subir y bajar · Tocá una rama para fijar el corte'
+      : 'Arrastrá para girar · Rueda para acercarte · Botón derecho para subir y bajar · Click en una rama para fijar el corte';
   } else {
     panel.hidden = false;
     const grados = Math.round(THREE.MathUtils.radToDeg(estado.inclinacion));

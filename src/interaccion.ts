@@ -59,7 +59,7 @@ export class Interaccion {
       new THREE.MeshBasicMaterial({
         color: 0xffd54a,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.3,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
@@ -82,10 +82,9 @@ export class Interaccion {
     canvas.addEventListener('pointerup', this.alSoltar);
     canvas.addEventListener('pointerleave', () => this.estado.tipo === 'apuntando' && this.ocultarObjetivo());
     canvas.addEventListener('contextmenu', (e) => {
-      if (this.estado.tipo === 'fijado') {
-        e.preventDefault();
-        this.cancelar();
-      }
+      // El botón derecho desplaza la vista; en modo corte, cancela
+      e.preventDefault();
+      if (this.estado.tipo === 'fijado') this.cancelar();
     });
     canvas.addEventListener('wheel', this.alRueda, { passive: false });
     window.addEventListener('keydown', this.alTecla);
@@ -219,8 +218,7 @@ export class Interaccion {
     }
     this.estado = { tipo: 'fijado', rama, t, inclinacion: 0, giro };
     this.controles.enabled = false;
-    this.anillo.visible = true;
-    this.mostrarAnillo(rama, t);
+    this.anillo.visible = false; // en modo corte la tijera marca el lugar
     this.actualizarPlano();
     this.eventos.alCambiarEstado(this.estado);
   }
@@ -276,8 +274,9 @@ export class Interaccion {
     if (this.estado.tipo !== 'fijado') return;
     const { rama, t } = this.estado;
     const n = this.normalActual()!;
-    this.cancelar();
+    // Primero se corta (la tijera se cierra en el lugar) y después se vuelve a apuntar
     this.eventos.alCortar(rama, t, n);
+    this.cancelar();
   }
 
   /** Para la pista: muestra el anillo en un lugar sugerido. */
