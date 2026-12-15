@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './estilos.css';
 import { crearEscena } from './escena';
-import { ArbolVisual, distanciaAlCuello, largoDe, puntoEn, radioEn, type Rama } from './arbol';
+import { ArbolVisual, distanciaAlCuello, materialCorteza, largoDe, puntoEn, radioEn, type Rama } from './arbol';
 import { ESPECIES, type Especie, type TipoArbol } from './especies';
 import { evaluarCorte, type Evaluacion } from './evaluacion';
 import { Interaccion, type Estado } from './interaccion';
@@ -175,7 +175,7 @@ const interaccion = new Interaccion(canvas, camara, controles, escena, () => arb
 
 function quitarPista() {
   if (!pista) return;
-  (pista.malla.material as THREE.MeshStandardMaterial).emissive.setHex(0x000000);
+  materialCorteza(pista.malla).emissive.setHex(0x000000);
   pista = null;
 }
 
@@ -255,8 +255,8 @@ iniciar((dt) => {
     }
   }
   if (pista) {
-    const m = pista.malla.material as THREE.MeshStandardMaterial;
-    const k = (Math.sin(performance.now() / 180) + 1) / 2;
+    const m = materialCorteza(pista.malla);
+    const k = 0.45 + 0.55 * ((Math.sin(performance.now() / 180) + 1) / 2);
     m.emissive.setRGB(0.9 * k, 0.6 * k, 0);
     if (performance.now() > pista.hasta) quitarPista();
   }

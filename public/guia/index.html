@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guía de poda · Poda.Me</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✂️</text></svg>">
 <style>
   :root{--verde:#2f6b3a;--verde-claro:#e8f2e6;--texto:#1f2a1f;--gris:#5b665b;--borde:#cfdccb;--ok:#2f7d32;--mal:#b3261e;--fondo:#fbfcf8}
   *{box-sizing:border-box}
@@ -27,7 +28,11 @@
   .no{background:#fbeceb;border-left:4px solid var(--mal)}
   .si strong{color:var(--ok)} .no strong{color:var(--mal)}
   figure.captura{margin:1rem 0;border:2px dashed var(--borde);border-radius:10px;background:#f3f6f1;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--gris);font-size:.9rem;padding:1rem}
-  figure.captura img{max-width:100%;border-radius:8px}
+  figure.captura:has(img){border:0;background:none;aspect-ratio:auto;display:block;padding:0}
+  figure.captura img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  figure.captura figcaption{font-size:.88rem;color:var(--gris);margin-top:.4rem;text-align:left}
+  .antes-despues{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+  @media (max-width:560px){.antes-despues{grid-template-columns:1fr}}
   .tip{background:var(--verde-claro);border-radius:10px;padding:.8rem 1rem;margin:1rem 0}
   table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.95rem;background:#fff}
   th,td{border:1px solid var(--borde);padding:.55rem .7rem;text-align:left;vertical-align:top}
@@ -41,6 +46,7 @@
 <header>
   <h1>Guía de poda</h1>
   <p>Todo lo que necesitás saber antes de agarrar la tijera. Estas son las reglas que usa Poda.Me para evaluar cada corte que hacés en el juego.</p>
+  <p><a href="../" style="color:#fff;font-weight:700">✂️ Ir al juego →</a></p>
 </header>
 
 <nav>
@@ -77,7 +83,7 @@
     <li><strong>La cuchilla del lado de la planta:</strong> la hoja cortante va del lado de la rama que queda, así el lado que se aplasta es el que se descarta.</li>
     <li><strong>Del tamaño justo:</strong> la tijera de mano es para ramas de hasta 2 cm. Para más grosor se usa tijera de dos manos o serrucho.</li>
   </ul>
-  <figure class="captura"><!-- CAPTURA: vista POV con la tijera --> Captura del juego: vista en primera persona con la tijera</figure>
+  <figure class="captura"><img src="img/vista-general.jpg" alt="Vista en primera persona del limonero con la tijera de podar en la mano" loading="lazy" width="1200" height="700"><figcaption>Así se ve el juego: estás frente al árbol con la tijera en la mano.</figcaption></figure>
 </section>
 
 <section id="reglas">
@@ -91,7 +97,7 @@
       <div class="si"><strong>✔ Bien:</strong> 5 a 10 mm por encima de la yema.</div>
       <div class="no"><strong>✘ Mal:</strong> muy lejos, porque queda un tocón que se seca y se pudre. Muy cerca, porque se daña o se seca la yema.</div>
     </div>
-    <figure class="captura"><!-- CAPTURA: corte sobre yema --> Captura del juego: distancia correcta a la yema</figure>
+    <figure class="captura"><img src="img/corte-sobre-yema.jpg" alt="Tijera ubicada sobre una rama, con la yema resaltada en amarillo justo debajo del corte" loading="lazy" width="1200" height="700"><figcaption>Al apuntar, el juego resalta en amarillo la yema que va a brotar. El corte va apenas por encima de ella.</figcaption></figure>
   </div>
 
   <div class="regla" id="regla-orientacion">
@@ -110,7 +116,7 @@
       <div class="si"><strong>✔ Bien:</strong> inclinado entre 30° y 45°, bajando hacia el lado contrario a la yema.</div>
       <div class="no"><strong>✘ Mal:</strong> plano (el agua se queda encima), demasiado inclinado (una herida grande) o inclinado hacia la yema.</div>
     </div>
-    <figure class="captura"><!-- CAPTURA: rotación del plano de corte --> Captura del juego: girando el ángulo de corte</figure>
+    <figure class="captura"><img src="img/angulo-de-corte.jpg" alt="Plano de corte amarillo inclinado a 38 grados con la tijera alineada" loading="lazy" width="1200" height="700"><figcaption>Después del primer click, mové el mouse para inclinar el corte. Acá está a 38°, bajando hacia el lado contrario a la yema.</figcaption></figure>
   </div>
 
   <div class="regla" id="regla-cuello">
@@ -120,7 +126,7 @@
       <div class="si"><strong>✔ Bien:</strong> corte apenas por fuera del cuello, siguiendo su ángulo.</div>
       <div class="no"><strong>✘ Mal:</strong> al ras del tronco (corte que daña el cuello y la herida no cierra) o dejar un muñón largo (se seca y entran hongos).</div>
     </div>
-    <figure class="captura"><!-- CAPTURA: cuello de la rama --> Captura del juego: cuello de la rama resaltado</figure>
+    <figure class="captura"><img src="img/cuello-de-la-rama.jpg" alt="Tijera abrazando un chupón justo por fuera de donde nace de la rama" loading="lazy" width="1200" height="700"><figcaption>Para sacar un chupón entero, la tijera va justo por fuera del cuello, sin dejar muñón.</figcaption></figure>
   </div>
 
   <div class="regla" id="regla-limpio">
@@ -140,13 +146,13 @@
     <li><strong>Chupones:</strong> brotes verticales muy vigorosos que salen del tronco o de ramas gruesas. Consumen energía y casi no dan fruta.</li>
     <li><strong>Hijuelos (rebrotes de pie):</strong> brotes que salen de la base o por <strong>debajo del injerto</strong>. Siempre se sacan, porque son del portainjerto y no de la variedad que plantaste.</li>
   </ol>
-  <figure class="captura"><!-- CAPTURA: modo hint resaltando ramas a sacar --> Captura del juego: la pista resaltando las ramas a sacar</figure>
+  <figure class="captura"><img src="img/pista.jpg" alt="El juego resalta una rama seca y muestra un consejo" loading="lazy" width="1200" height="700"><figcaption>El botón Pista ilumina la próxima rama prioritaria y te dice qué hacer con ella.</figcaption></figure>
 </section>
 
 <section id="cuanto">
   <h2>Cuánto podar</h2>
   <ul>
-    <li>Nunca saques más del <strong>25% de la copa</strong> en una misma temporada. Una poda excesiva estresa la planta y provoca una explosión de chupones.</li>
+    <li>Nunca saques más del <strong>25% de la copa</strong> en una misma temporada. Una poda excesiva estresa la planta y provoca una explosión de chupones. La excepción son los rosales en la poda de invierno, que se acortan mucho más.</li>
     <li>Menos es más: varios cortes pequeños y bien ubicados valen más que uno grande mal pensado.</li>
     <li>Retrocedé y mirá la planta entera cada tanto. Es fácil entusiasmarse con un solo lado.</li>
   </ul>
@@ -167,15 +173,16 @@
     <li><strong>Cuidado:</strong> el tronco de los cítricos es sensible al sol. Si dejás el tronco muy expuesto, se puede quemar.</li>
     <li><strong>Espinas:</strong> los limoneros tienen espinas, así que usá guantes.</li>
   </ul>
-  <figure class="captura"><!-- CAPTURA: limonero antes/después --> Captura del juego: limonero antes y después de una buena poda</figure>
+  <div class="antes-despues"><figure class="captura"><img src="img/limonero-antes.jpg" alt="Limonero antes de podar, con ramas secas, chupones e hijuelos" loading="lazy" width="1200" height="700"><figcaption>Antes: ramas secas, chupones, hijuelos y una rama hacia adentro.</figcaption></figure><figure class="captura"><img src="img/limonero-despues.jpg" alt="Limonero después de sacar todas las ramas prioritarias" loading="lazy" width="1200" height="700"><figcaption>Después: solo se sacó lo necesario, un 11% de la copa.</figcaption></figure></div>
 
-  <h3>Otros frutales (próximamente en el juego)</h3>
+  <h3>Otros frutales</h3>
   <p>Frutales de carozo y de pepita como el durazno, la ciruela, el manzano o el peral se podan más fuerte, en general en invierno (con la planta en reposo), buscando una forma de vaso abierto o de eje central. El durazno da fruta en las ramas del año anterior, así que hay que renovarlas todos los años.</p>
 </section>
 
 <section id="ornamentales">
   <h2>Ornamentales</h2>
   <p>Árboles y arbustos que se plantan por su forma o su follaje. El objetivo es la <strong>forma natural</strong> de la especie y una buena estructura.</p>
+  <figure class="captura"><img src="img/liquidambar.jpg" alt="Liquidámbar joven con guía central y pisos de ramas" loading="lazy" width="1200" height="700"><figcaption>En el juego, el liquidámbar tiene una guía central. Buscá la guía que compite, los rebrotes de raíz, el chupón y la rama que cruza la copa.</figcaption></figure>
   <ul>
     <li>Respetá la forma natural: no "redondees" un árbol que crece en columna ni al revés.</li>
     <li>Mantené un <strong>único líder</strong> (eje principal) en los árboles jóvenes. Si hay dos ramas compitiendo arriba, dejá la más recta.</li>
@@ -196,6 +203,7 @@
   </table>
   </div>
   <h3>🌹 Rosales</h3>
+  <figure class="captura"><img src="img/rosal.jpg" alt="Rosal con tallos en forma de vaso y flores" loading="lazy" width="1200" height="700"><figcaption>En el juego, primero sacá el tallo seco, los débiles, el que cruza el centro y el rebrote del portainjerto. Después acortá los tallos sanos a 30–50 cm.</figcaption></figure>
   <ul>
     <li>Cortá sobre una yema que mire hacia afuera, con el corte inclinado (reglas 1 a 3).</li>
     <li>Dejá entre 3 y 5 tallos fuertes, bien repartidos, formando un vaso.</li>
@@ -213,11 +221,11 @@
     <tr><td>Ubicación</td><td>Distancia a la yema (5 a 10 mm) o al cuello de la rama</td><td>25</td></tr>
     <tr><td>Ángulo</td><td>Inclinación entre 30° y 45°, alejándose de la yema</td><td>20</td></tr>
     <tr><td>Orientación</td><td>La yema que queda mira hacia afuera</td><td>15</td></tr>
-    <tr><td>Momento y tipo de planta</td><td>Reglas específicas de la especie (por ejemplo, hijuelos debajo del injerto en cítricos)</td><td>10</td></tr>
+    <tr><td>Reglas de la especie</td><td>Reglas propias de cada planta: hijuelos debajo del injerto en el limonero, no descopar el liquidámbar, dejar los tallos del rosal entre 30 y 50 cm</td><td>10</td></tr>
   </table>
   </div>
   <p>Después de cada corte vas a ver el puntaje y una explicación de qué estuvo bien y qué se puede mejorar. Si no sabés por dónde empezar, pedí una <strong>pista</strong>: te va a resaltar la próxima rama prioritaria, a cambio de algunos puntos.</p>
-  <p>En el <strong>modo contra reloj</strong> el puntaje global combina la calidad promedio de los cortes, si sacaste las ramas prioritarias y si te mantuviste por debajo del 25% de la copa.</p>
+  <p>En el <strong>modo contra reloj</strong> el puntaje global combina la calidad promedio de los cortes, si sacaste las ramas prioritarias y si te mantuviste dentro del límite de la especie (25% en el limonero y el liquidámbar, 75% en la poda de invierno del rosal).</p>
 </section>
 
 </main>

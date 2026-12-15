@@ -185,15 +185,48 @@ const MAT_HERIDA = new THREE.MeshStandardMaterial({ color: 0xe8d3a8, roughness: 
 const GEO_YEMA = new THREE.SphereGeometry(0.009, 8, 6);
 const ARRIBA = new THREE.Vector3(0, 1, 0);
 
-function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, rA: number, rB: number, mat: THREE.Material) {
+/**
+ * Cilindro de `a` a `b`. Si se pasa la normal de un plano de corte para un extremo, ese extremo
+ * (y su tapa) se inclina sobre el plano, así el corte queda con el ángulo elegido.
+ */
+function cilindroEntre(
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  rA: number,
+  rB: number,
+  mat: THREE.Material,
+  corte?: { extremo: 'arriba' | 'abajo'; normal: THREE.Vector3 },
+) {
   const largo = a.distanceTo(b);
-  const geo = new THREE.CylinderGeometry(rB, rA, largo, 10, 1);
+  const geo = new THREE.CylinderGeometry(rB, rA, largo, 12, 1);
   geo.translate(0, largo / 2, 0);
-  const malla = new THREE.Mesh(geo, mat);
+  const q = new THREE.Quaternion().setFromUnitVectors(ARRIBA, b.clone().sub(a).normalize());
+  let materiales: THREE.Material | THREE.Material[] = mat;
+  if (corte) {
+    const n = corte.normal.clone().normalize().applyQuaternion(q.clone().invert());
+    if (n.y < 0) n.negate();
+    const yPlano = corte.extremo === 'arriba' ? largo : 0;
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getY(i) - yPlano) > 1e-6) continue;
+      pos.setY(i, yPlano - (n.x * pos.getX(i) + n.z * pos.getZ(i)) / Math.max(n.y, 0.15));
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    // Grupos del cilindro: 0 = costado, 1 = tapa de arriba, 2 = tapa de abajo
+    materiales = corte.extremo === 'arriba' ? [mat, MAT_HERIDA, mat] : [mat, mat, MAT_HERIDA];
+  }
+  const malla = new THREE.Mesh(geo, materiales);
   malla.position.copy(a);
-  malla.quaternion.setFromUnitVectors(ARRIBA, b.clone().sub(a).normalize());
+  malla.quaternion.copy(q);
   malla.castShadow = true;
   return malla;
+}
+
+/** Material de la corteza de una malla (puede tener varios si tiene una herida). */
+export function materialCorteza(malla: THREE.Mesh) {
+  const m = malla.material;
+  return (Array.isArray(m) ? m[0] : m) as THREE.MeshStandardMaterial;
 }
 
 /** Cómo se ve cada especie. */
@@ -397,7 +430,8 @@ export class ArbolVisual {
     const radioCorte = radioEn(r, t);
 
     // Pedazo de la propia rama que cae
-    const pedazo = cilindroEntre(punto, r.fin, radioCorte, r.radioPunta, partes.cilindro.material as THREE.Material);
+    const corteza = materialCorteza(partes.cilindro);
+    const pedazo = cilindroEntre(punto, r.fin, radioCorte, r.radioPunta, corteza, { extremo: 'abajo', normal });
     caidos.push(pedazo);
     volumenQuitado += volumenDe({ ...r, inicio: punto, radioBase: radioCorte });
 
@@ -428,15 +462,10 @@ export class ArbolVisual {
     this.grupo.remove(partes.cilindro);
     r.fin = punto;
     r.radioPunta = radioCorte;
-    const resto = cilindroEntre(r.inicio, r.fin, r.radioBase, r.radioPunta, partes.cilindro.material as THREE.Material);
+    const resto = cilindroEntre(r.inicio, r.fin, r.radioBase, r.radioPunta, corteza, { extremo: 'arriba', normal });
     resto.userData.rama = r;
     partes.cilindro = resto;
     this.grupo.add(resto);
-
-    const herida = new THREE.Mesh(new THREE.CircleGeometry(radioCorte * 1.05, 16), MAT_HERIDA);
-    herida.position.copy(punto);
-    herida.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal.clone().normalize());
-    this.grupo.add(herida);
 
     // Si se cortó cerca de la base, la rama se considera eliminada
     if (distanciaAlCuello(r, t) < 0.08) r.eliminada = true;
