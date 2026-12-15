@@ -12,8 +12,8 @@ export function crearEscena(canvas: HTMLCanvasElement) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const escena = new THREE.Scene();
-  escena.background = new THREE.Color(0xcfe6f5);
-  escena.fog = new THREE.Fog(0xcfe6f5, 12, 30);
+  escena.background = new THREE.Color(0x1a2630);
+  escena.fog = new THREE.Fog(0x1a2630, 8, 22);
   // Mapa de entorno para que el metal de la tijera tenga reflejos
   const pmrem = new THREE.PMREMGenerator(renderer);
   escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -37,7 +37,7 @@ export function crearEscena(canvas: HTMLCanvasElement) {
   // Suelo de pasto
   const suelo = new THREE.Mesh(
     new THREE.CircleGeometry(30, 48),
-    new THREE.MeshStandardMaterial({ color: 0x7fa65a, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x415e35, roughness: 1 }),
   );
   suelo.rotation.x = -Math.PI / 2;
   suelo.receiveShadow = true;
