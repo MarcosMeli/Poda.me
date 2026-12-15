@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * - codominante: segunda guía que compite con la principal (ornamentales)
  * - cruzada: rama que cruza la copa y roza a otras
  * - debil: tallo más fino que un lápiz (rosales)
+ * - sobresale: rama que se sale de la forma recortada (topiaria); se recorta al contorno
  */
 export type Categoria =
   | 'normal'
@@ -20,7 +21,8 @@ export type Categoria =
   | 'adentro'
   | 'codominante'
   | 'cruzada'
-  | 'debil';
+  | 'debil'
+  | 'sobresale';
 
 export interface Yema {
   /** Posición a lo largo de la rama (0 = base, 1 = punta). */
@@ -426,7 +428,7 @@ export class ArbolVisual {
   }
 
   ramasPrioritariasPendientes(): Rama[] {
-    const orden: Categoria[] = ['seca', 'hijuelo', 'codominante', 'debil', 'chupon', 'cruzada', 'adentro'];
+    const orden: Categoria[] = ['seca', 'hijuelo', 'codominante', 'debil', 'chupon', 'cruzada', 'adentro', 'sobresale'];
     return [...this.ramas.values()]
       .filter((r) => r.prioritaria && !r.eliminada)
       .sort((a, b) => orden.indexOf(a.categoria) - orden.indexOf(b.categoria));
@@ -480,6 +482,8 @@ export class ArbolVisual {
 
     // Si se cortó cerca de la base, la rama se considera eliminada
     if (distanciaAlCuello(r, t) < 0.08) r.eliminada = true;
+    // Una rama que sobresalía de la forma queda resuelta con cualquier corte
+    if (r.categoria === 'sobresale') r.prioritaria = false;
 
     // Lo que cae deja de ser parte del árbol
     this.grupo.add(pedazo);

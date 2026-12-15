@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type Apariencia, type Categoria, type Rama, crearConstructor, largoDe, ejeDe, puntoEn, radioEn, recorrer } from './arbol';
 
 export type TipoArbol = 'frutal' | 'ornamental' | 'floral';
-export type EspecieId = 'limonero' | 'olivo' | 'liquidambar' | 'rosal';
+export type EspecieId = 'limonero' | 'olivo' | 'oleaTexana' | 'liquidambar' | 'rosal';
 
 /** Todo lo que define a una especie en el juego: cómo crece, cómo se ve y sus reglas propias. */
 export interface Especie {
@@ -21,6 +21,8 @@ export interface Especie {
   reglas: Partial<Record<Categoria, string>>;
   /** Pistas para encontrar cada problema. */
   pistas: Partial<Record<Categoria, string>>;
+  /** Forma recortada (topiaria) que hay que mantener, si la tiene. */
+  forma?: { centro: THREE.Vector3; radio: number };
 }
 
 // ---------------------------------------------------------------- limonero
@@ -189,6 +191,112 @@ const OLIVO: Especie = {
     chupon: 'Hay chupones verticales en el centro de la copa. Sacalos enteros, junto a la rama.',
     adentro: 'Hay una rama que se mete hacia el centro. Sacala desde su base para abrir el vaso.',
     seca: 'Hay una rama seca (gris, sin hojas). Sacala entera, cortando por fuera del cuello.',
+  },
+};
+
+// ---------------------------------------------------------------- olea texana (Ligustrum japonicum 'Texanum')
+
+const CENTRO_BOLA = new THREE.Vector3(0, 1.2, 0);
+const RADIO_BOLA = 0.36;
+
+function generarOleaTexana(semilla: number): Rama {
+  const { rnd, nueva, abrir, secar, agregarYemas } = crearConstructor(semilla);
+
+  // Arbolito de tronco limpio con la copa recortada en bola
+  const tronco = nueva(null, 0, new THREE.Vector3(0, 1, 0), 1.0, 0.045);
+  tronco.radioPunta = 0.038;
+  const dentroDeLaBola = (r: Rama) => {
+    const d = r.fin.distanceTo(CENTRO_BOLA);
+    if (d > RADIO_BOLA) {
+      // acortar la rama para que no se salga de la forma
+      const L = largoDe(r);
+      for (let k = L; k > 0.04; k -= 0.01) {
+        const fin = r.inicio.clone().addScaledVector(ejeDe(r), k);
+        if (fin.distanceTo(CENTRO_BOLA) <= RADIO_BOLA) {
+          r.fin.copy(fin);
+          break;
+        }
+      }
+    }
+  };
+  const NIVELES = 4;
+  const crecer = (rama: Rama) => {
+    if (rama.nivel >= NIVELES) return;
+    const dir = ejeDe(rama);
+    const cantidad = rama.nivel === 0 ? 7 : 3;
+    for (let i = 0; i < cantidad; i++) {
+      const giro = (i / cantidad) * Math.PI * 2 * 1.618 + rnd() * 0.5;
+      // Desde la punta del tronco salen ramas en todas direcciones para llenar la bola
+      const apertura = rama.nivel === 0 ? 0.15 + (i / (cantidad - 1)) * 1.45 + rnd() * 0.15 : 0.45 + rnd() * 0.4;
+      const t = rama.nivel === 0 ? 1 : 0.4 + (i / cantidad) * 0.5;
+      const largo = rama.nivel === 0 ? 0.3 : largoDe(rama) * (0.75 + rnd() * 0.2);
+      const h = nueva(rama, t, abrir(dir, apertura, giro, 0.05), largo, radioEn(rama, t) * 0.7);
+      dentroDeLaBola(h);
+      crecer(h);
+    }
+  };
+  crecer(tronco);
+
+  // Ramas que se salen de la bola: se recortan al contorno
+  const bordes: Rama[] = [];
+  recorrer(tronco, (r) => r.nivel === 2 && bordes.push(r));
+  const superficie: Rama[] = [];
+  recorrer(tronco, (r) => r.nivel === 3 && r.fin.distanceTo(CENTRO_BOLA) > RADIO_BOLA * 0.75 && superficie.push(r));
+  [0.1, 0.35, 0.6, 0.85].forEach((f) => {
+    const p = superficie[Math.floor(f * superficie.length)];
+    if (!p) return;
+    const pt = puntoEn(p, 0.9);
+    const afuera = pt.clone().sub(CENTRO_BOLA).normalize();
+    nueva(p, 0.9, afuera.add(new THREE.Vector3(0, 0.25, 0)), 0.3, Math.max(0.006, radioEn(p, 0.9) * 0.8), 'sobresale');
+  });
+  // Brotes en el tronco, por debajo de la copa
+  nueva(tronco, 0.35, new THREE.Vector3(0.8, 1, 0.2), 0.3, 0.008, 'hijuelo');
+  nueva(tronco, 0.62, new THREE.Vector3(-0.6, 1, -0.5), 0.25, 0.007, 'hijuelo');
+  // Una rama seca dentro de la copa
+  {
+    const p = bordes[Math.floor(bordes.length / 3)];
+    if (p) secar(p);
+  }
+  // Una rama que cruza la bola
+  {
+    const p = tronco.hijas[0];
+    const d = CENTRO_BOLA.clone().sub(puntoEn(p, 0.6)).normalize();
+    nueva(p, 0.6, d, 0.45, radioEn(p, 0.6) * 0.6, 'cruzada');
+  }
+
+  agregarYemas(tronco, 0.05);
+  return tronco;
+}
+
+const OLEA_TEXANA: Especie = {
+  tipo: 'ornamental',
+  nombre: 'Olea texana',
+  delNombre: 'de la olea texana',
+  apariencia: {
+    colorCorteza: 0x6e675c,
+    colorHoja: 0x1f5a2a,
+    hoja: [0.045, 0.028],
+    hojasPorTramo: 12,
+    hojasDesdeNivel: 2,
+    fruto: null,
+    injerto: null,
+  },
+  alturaVista: 1.0,
+  distanciaVista: 2.0,
+  limiteCopa: 0.35,
+  generar: generarOleaTexana,
+  forma: { centro: CENTRO_BOLA, radio: RADIO_BOLA },
+  reglas: {
+    sobresale: 'En un arbolito recortado en bola, las ramas que se salen del contorno se recortan a la altura de la forma.',
+    hijuelo: 'En un arbolito de tronco limpio, todo brote que sale del tronco se saca desde su base.',
+    seca: 'La madera seca adentro de la bola se saca para que no se pudra y entre la luz.',
+    cruzada: 'Una rama que atraviesa la copa la desordena y roza a las demás.',
+  },
+  pistas: {
+    sobresale: 'Hay ramas que se salen de la bola. Recortalas justo en el contorno, sobre una yema.',
+    hijuelo: 'Mirá el tronco: hay brotes por debajo de la copa. Sacalos desde donde nacen.',
+    seca: 'Hay una rama seca adentro de la copa (gris, sin hojas). Sacala entera.',
+    cruzada: 'Hay una rama que atraviesa la copa por el medio. Sacala desde su base.',
   },
 };
 
@@ -372,6 +480,7 @@ const ROSAL: Especie = {
 export const ESPECIES: Record<EspecieId, Especie> = {
   limonero: LIMONERO,
   olivo: OLIVO,
+  oleaTexana: OLEA_TEXANA,
   liquidambar: LIQUIDAMBAR,
   rosal: ROSAL,
 };
