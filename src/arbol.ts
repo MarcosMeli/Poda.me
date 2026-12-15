@@ -179,6 +179,7 @@ export const MAT_YEMA_RESALTADA = new THREE.MeshStandardMaterial({
   emissiveIntensity: 0.8,
 });
 const MAT_LIMON = new THREE.MeshStandardMaterial({ color: 0xf2d43a, roughness: 0.5 });
+const MAT_ACEITUNA = new THREE.MeshStandardMaterial({ color: 0x3b2a3f, roughness: 0.35 });
 const MAT_CENTRO_FLOR = new THREE.MeshStandardMaterial({ color: 0xf6c945, roughness: 0.6 });
 const MAT_HERIDA = new THREE.MeshStandardMaterial({ color: 0xe8d3a8, roughness: 0.9 });
 
@@ -238,7 +239,7 @@ export interface Apariencia {
   hojasPorTramo: number;
   /** Desde qué nivel de rama hay hojas. */
   hojasDesdeNivel: number;
-  fruto: 'limon' | 'flor' | null;
+  fruto: 'limon' | 'flor' | 'aceituna' | null;
   colorFlor?: number;
   /** Altura del injerto sobre la raíz (t), o null si no tiene. */
   injerto: number | null;
@@ -332,6 +333,16 @@ export class ArbolVisual {
         limon.castShadow = true;
         this.grupo.add(limon);
         extras.push({ obj: limon, t });
+      }
+      if (this.ap.fruto === 'aceituna' && r.categoria === 'normal' && this.rnd() < 0.45) {
+        for (let k = 0; k < 2; k++) {
+          const t = 0.5 + this.rnd() * 0.45;
+          const aceituna = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), MAT_ACEITUNA);
+          aceituna.scale.set(1, 1.35, 1);
+          aceituna.position.copy(puntoEn(r, t)).add(new THREE.Vector3(0, -0.018, 0));
+          this.grupo.add(aceituna);
+          extras.push({ obj: aceituna, t });
+        }
       }
       if (this.ap.fruto === 'flor' && r.categoria === 'normal' && r.hijas.length === 0) {
         const flor = this.flor();
