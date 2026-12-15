@@ -1,0 +1,31 @@
+{
+  "name": "poda.me",
+  "version": "1.0.0",
+  "description": "Juego 3D en el navegador para aprender a podar plantas",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MarcosMeli/poda.me.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/MarcosMeli/poda.me/issues"
+  },
+  "homepage": "https://github.com/MarcosMeli/poda.me#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "private": true,
+  "type": "module"
+}

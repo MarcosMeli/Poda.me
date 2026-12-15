@@ -1,0 +1,18 @@
+:root { --verde: #2f6b3a; --texto: #1f2a1f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe6f5;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto); }
+#escena { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.barra { pointer-events: auto; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center;
+  padding: .6rem 1rem; background: rgba(255,255,255,.85); backdrop-filter: blur(6px); }
+.logo { margin: 0 auto 0 0; font-size: 1.25rem; color: var(--verde); }
+.selector { display: flex; gap: .4rem; align-items: center; font-size: .9rem; }
+.selector select { font: inherit; padding: .3rem .5rem; border-radius: 8px; border: 1px solid #b9c9b5; }
+.boton { font-size: .9rem; text-decoration: none; color: #fff; background: var(--verde);
+  padding: .4rem .8rem; border-radius: 8px; }
+#mira { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border: 2px solid rgba(255,255,255,.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.ayuda { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: .85rem;
+  padding: .5rem 1rem calc(.5rem + env(safe-area-inset-bottom)); background: rgba(0,0,0,.45); color: #fff; }
+@media (max-width: 560px) { .logo { flex-basis: 100%; } }
