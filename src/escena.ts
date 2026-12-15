@@ -61,11 +61,11 @@ export function crearEscena(canvas: HTMLCanvasElement) {
   const limitarDesplazamiento = () => {
     const t = controles.target;
     const antes = t.clone();
-    t.y = THREE.MathUtils.clamp(t.y, 0.15, 2.1);
+    t.y = THREE.MathUtils.clamp(t.y, 0.15, 4);
     const horizontal = Math.hypot(t.x, t.z);
-    if (horizontal > 1) {
-      t.x /= horizontal;
-      t.z /= horizontal;
+    if (horizontal > 2) {
+      t.x *= 2 / horizontal;
+      t.z *= 2 / horizontal;
     }
     camara.position.add(t.clone().sub(antes));
   };

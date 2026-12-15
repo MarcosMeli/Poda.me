@@ -83,7 +83,6 @@ export class Interaccion {
     canvas.addEventListener('contextmenu', (e) => {
       // El botón derecho desplaza la vista; en modo corte, cancela
       e.preventDefault();
-      if (this.estado.tipo === 'fijado') this.cancelar();
     });
     canvas.addEventListener('wheel', this.alRueda, { passive: false });
     window.addEventListener('keydown', this.alTecla);
@@ -112,7 +111,12 @@ export class Interaccion {
   private alSoltar = (e: PointerEvent) => {
     const p = this.presion;
     this.presion = null;
-    if (!p || p.id !== e.pointerId || e.button === 2) return;
+    // Botón derecho: cancela el corte (con el mouse capturado no llega el menú contextual)
+    if (e.button === 2) {
+      if (this.estado.tipo === 'fijado') this.cancelar();
+      return;
+    }
+    if (!p || p.id !== e.pointerId) return;
     const movido = Math.hypot(e.clientX - p.x, e.clientY - p.y);
     if (movido > UMBRAL_CLICK_PX) return; // fue un arrastre (girar la vista o el plano)
 
