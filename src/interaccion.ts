@@ -24,7 +24,6 @@ export interface EventosInteraccion {
 }
 
 const UMBRAL_CLICK_PX = 7;
-const INCLINACION_MAX = THREE.MathUtils.degToRad(80);
 
 /**
  * Maneja el ciclo de un corte:
@@ -92,8 +91,11 @@ export class Interaccion {
 
   // ---------- entrada ----------
 
+  private ultimoPuntero = 'mouse';
+
   private alPresionar = (e: PointerEvent) => {
     this.presion = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    this.ultimoPuntero = e.pointerType;
   };
 
   private alMover = (e: PointerEvent) => {
@@ -219,6 +221,15 @@ export class Interaccion {
     this.estado = { tipo: 'fijado', rama, t, inclinacion: 0, giro };
     this.controles.enabled = false;
     this.anillo.visible = false; // en modo corte la tijera marca el lugar
+    // Con mouse, capturamos el puntero para que el giro no se frene en el borde de la pantalla
+    if (this.ultimoPuntero === 'mouse' && this.canvas.requestPointerLock) {
+      try {
+        const p = this.canvas.requestPointerLock() as unknown;
+        if (p instanceof Promise) p.catch(() => {});
+      } catch {
+        /* el navegador no lo permite: se gira igual, hasta el borde */
+      }
+    }
     this.actualizarPlano();
     this.eventos.alCambiarEstado(this.estado);
   }
@@ -243,11 +254,8 @@ export class Interaccion {
   private girarPlano(dx: number, dy: number) {
     if (this.estado.tipo !== 'fijado') return;
     this.estado.giro += dx * 0.015;
-    this.estado.inclinacion = THREE.MathUtils.clamp(
-      this.estado.inclinacion - THREE.MathUtils.degToRad(dy * 0.5),
-      0,
-      INCLINACION_MAX,
-    );
+    // Sin topes: el plano sigue girando mientras se mueva el mouse
+    this.estado.inclinacion -= THREE.MathUtils.degToRad(dy * 0.5);
     this.actualizarPlano();
     this.eventos.alCambiarEstado(this.estado);
   }
@@ -263,6 +271,7 @@ export class Interaccion {
   }
 
   cancelar() {
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.estado = { tipo: 'apuntando' };
     this.plano.visible = false;
     this.controles.enabled = true;

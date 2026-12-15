@@ -79,7 +79,8 @@ function actualizarAyuda(estado: Estado) {
       : 'Arrastrá para girar · Rueda para acercarte · Botón derecho para subir y bajar · Click en una rama para fijar el corte';
   } else {
     panel.hidden = false;
-    const grados = Math.round(THREE.MathUtils.radToDeg(estado.inclinacion));
+    // Inclinación equivalente entre 0° y 90° (el plano puede dar vueltas completas)
+    const grados = Math.round(THREE.MathUtils.radToDeg(Math.acos(Math.abs(Math.cos(estado.inclinacion)))));
     $('#angulo-valor').textContent = `Inclinación ${grados}°`;
     ayuda.textContent = esTactil
       ? 'Arrastrá para inclinar (↕) y girar (↔) el corte · Tocá de nuevo para cortar'
@@ -185,7 +186,7 @@ $('#btn-pista').addEventListener('click', () => {
     aviso(
       especie.tipo === 'floral'
         ? 'No quedan tallos para sacar. Ahora acortá los tallos sanos a 30–50 cm, sobre una yema que mire hacia afuera.'
-        : `No quedan ramas prioritarias. ${especie.nombre === 'Limonero' ? 'El limonero necesita' : 'Los ornamentales necesitan'} poca poda: ¡ya casi está!`,
+        : `No quedan ramas prioritarias. ${especie.tipo === 'frutal' ? 'El limonero necesita' : 'Los ornamentales necesitan'} poca poda: ¡ya casi está!`,
     );
     return;
   }
