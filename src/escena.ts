@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /** Altura de los ojos de una persona, para la cámara en primera persona. */
 export const ALTURA_OJOS = 1.6;
@@ -13,6 +14,10 @@ export function crearEscena(canvas: HTMLCanvasElement) {
   const escena = new THREE.Scene();
   escena.background = new THREE.Color(0xcfe6f5);
   escena.fog = new THREE.Fog(0xcfe6f5, 12, 30);
+  // Mapa de entorno para que el metal de la tijera tenga reflejos
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  escena.environmentIntensity = 0.35;
 
   const camara = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
   camara.position.set(0.4, ALTURA_OJOS, 2.3);
@@ -42,12 +47,28 @@ export function crearEscena(canvas: HTMLCanvasElement) {
   const controles = new OrbitControls(camara, canvas);
   controles.target.set(0, 1.05, 0);
   controles.enableDamping = true;
-  controles.enablePan = false;
+  // Botón derecho (o dos dedos) para desplazar la vista: subir y bajar por el árbol
+  controles.enablePan = true;
+  controles.screenSpacePanning = true;
+  controles.panSpeed = 0.8;
   controles.minDistance = 0.35;
   controles.maxDistance = 4;
   controles.minPolarAngle = Math.PI * 0.2;
   controles.maxPolarAngle = Math.PI * 0.62; // no meterse debajo del suelo
   controles.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+  // Que el desplazamiento no se aleje del árbol
+  const limitarDesplazamiento = () => {
+    const t = controles.target;
+    const antes = t.clone();
+    t.y = THREE.MathUtils.clamp(t.y, 0.15, 2.1);
+    const horizontal = Math.hypot(t.x, t.z);
+    if (horizontal > 1) {
+      t.x /= horizontal;
+      t.z /= horizontal;
+    }
+    camara.position.add(t.clone().sub(antes));
+  };
 
   const alRedimensionar: ((aspecto: number) => void)[] = [];
   const ajustarTamano = () => {
@@ -68,6 +89,7 @@ export function crearEscena(canvas: HTMLCanvasElement) {
     renderer.setAnimationLoop(() => {
       const dt = reloj.getDelta();
       controles.update();
+      limitarDesplazamiento();
       alCuadro?.(dt);
       renderer.render(escena, camara);
     });
