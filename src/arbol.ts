@@ -51,6 +51,12 @@ export interface Rama {
   eliminada: boolean;
   /** Guía principal (cortarla es descopar). */
   esLider?: boolean;
+  /** Si la punta fue cortada: el plano del corte (la rama ya no se alarga; rebrota desde las yemas). */
+  corte?: { normal: THREE.Vector3 };
+  /** Si ya rebrotó desde el último corte. */
+  rebrotado?: boolean;
+  /** Crecimiento acumulado desde el último brote lateral (m). */
+  crecido?: number;
 }
 
 // ---------- utilidades geométricas ----------
@@ -300,7 +306,14 @@ export class ArbolVisual {
   }
 
   private construirRama(r: Rama) {
-    const cilindro = cilindroEntre(r.inicio, r.fin, r.radioBase, r.radioPunta, materialPara(r, this.ap));
+    const cilindro = cilindroEntre(
+      r.inicio,
+      r.fin,
+      r.radioBase,
+      r.radioPunta,
+      materialPara(r, this.ap),
+      r.corte ? { extremo: 'arriba', normal: r.corte.normal } : undefined,
+    );
     cilindro.userData.rama = r;
     this.grupo.add(cilindro);
 
@@ -483,6 +496,8 @@ export class ArbolVisual {
     this.grupo.add(resto);
 
     // Si se cortó cerca de la base, la rama se considera eliminada
+    r.corte = { normal: normal.clone() };
+    r.rebrotado = false;
     if (distanciaAlCuello(r, t) < 0.08) r.eliminada = true;
     // Una rama que sobresalía de la forma queda resuelta con cualquier corte
     if (r.categoria === 'sobresale') r.prioritaria = false;

@@ -4,6 +4,8 @@ import { crearEscena } from './escena';
 import { ArbolVisual, distanciaAlCuello, materialCorteza, largoDe, puntoEn, radioEn, type Rama } from './arbol';
 import { ESPECIES, type Especie, type EspecieId } from './especies';
 import { evaluarCorte, type Evaluacion } from './evaluacion';
+import { crecer } from './crecimiento';
+import { aleatorio } from './arbol';
 import { Interaccion, type Estado } from './interaccion';
 import { Tijera } from './tijera';
 
@@ -27,11 +29,29 @@ let terminado = false;
 const cayendo: { obj: THREE.Object3D; vel: number; giro: THREE.Vector3 }[] = [];
 let pista: { malla: THREE.Mesh; hasta: number } | null = null;
 
+let mesesTranscurridos = 0;
+let mesesTemporada = 0;
+let rndCrecimiento = aleatorio(1);
+let creciendo = false;
+
+function quitarArbol() {
+  if (!arbol) return;
+  escena.remove(arbol.grupo);
+  arbol.grupo.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+  });
+}
+
 function nuevoArbol(semilla = 7, id?: EspecieId) {
-  if (arbol) escena.remove(arbol.grupo);
+  quitarArbol();
+  mesesTranscurridos = 0;
+  mesesTemporada = 0;
+  rndCrecimiento = aleatorio(semilla + 1);
   if (id) {
     especie = ESPECIES[id];
     // Encuadre inicial según el tamaño de la planta
+    controles.maxDistance = 4;
     controles.target.set(0, especie.alturaVista, 0);
     camara.position.set(especie.distanciaVista * 0.2, Math.max(1.2, especie.alturaVista + 0.5), especie.distanciaVista);
     controles.update();
@@ -46,8 +66,91 @@ function nuevoArbol(semilla = 7, id?: EspecieId) {
   $('#resultado').hidden = true;
   $('#aviso').hidden = true;
   actualizarMarcador();
+  actualizarEdad();
   actualizarAyuda(interaccion?.estado ?? { tipo: 'apuntando' });
 }
+
+// ---------- línea de tiempo ----------
+
+function textoEdad(mesesTotales: number) {
+  const anios = Math.floor(mesesTotales / 12);
+  const meses = mesesTotales % 12;
+  const a = anios === 1 ? '1 año' : `${anios} años`;
+  const m = meses === 1 ? '1 mes' : `${meses} meses`;
+  return meses === 0 ? a : anios === 0 ? m : `${a} y ${m}`;
+}
+
+function actualizarEdad() {
+  $('#edad').textContent = textoEdad(especie.crecimiento.edadInicial * 12 + mesesTranscurridos);
+}
+
+/** Reconstruye la malla del árbol a partir de su estructura (después de crecer). */
+function reconstruir() {
+  const raiz = arbol.raiz;
+  quitarArbol();
+  arbol = new ArbolVisual(raiz, especie.apariencia);
+  escena.add(arbol.grupo);
+  arbol.mostrarFollaje($('#btn-follaje').getAttribute('aria-pressed') === 'true');
+}
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Si el árbol creció, alejamos la cámara para que entre entero. */
+function encuadrar() {
+  const caja = new THREE.Box3().setFromObject(arbol.grupo);
+  const tam = caja.getSize(new THREE.Vector3());
+  const alto = Math.max(tam.x, tam.y, tam.z);
+  controles.maxDistance = Math.max(4, alto * 2.5);
+  const centro = caja.getCenter(new THREE.Vector3());
+  const nuevoObjetivo = new THREE.Vector3(controles.target.x, Math.min(centro.y, Math.max(especie.alturaVista, centro.y * 0.9)), controles.target.z);
+  const desplazamiento = nuevoObjetivo.clone().sub(controles.target);
+  controles.target.copy(nuevoObjetivo);
+  camara.position.add(desplazamiento);
+  const minimo = alto * 1.1;
+  const dir = camara.position.clone().sub(controles.target);
+  if (dir.length() < minimo) camara.position.copy(controles.target).addScaledVector(dir.normalize(), minimo);
+  controles.update();
+}
+
+async function avanzar(meses: number) {
+  if (creciendo) return;
+  creciendo = true;
+  interaccion.cancelar();
+  quitarPista();
+  $('#resultado').hidden = true;
+  document.querySelectorAll<HTMLButtonElement>('.tiempo button').forEach((b) => (b.disabled = true));
+  // Varios pasos chicos para que se vea crecer
+  const pasos = meses <= 1 ? 1 : meses <= 12 ? 4 : 10;
+  for (let i = 0; i < pasos; i++) {
+    crecer(arbol.raiz, especie, meses / pasos, rndCrecimiento);
+    reconstruir();
+    mesesTranscurridos += meses / pasos;
+    $('#edad').textContent = textoEdad(Math.round(especie.crecimiento.edadInicial * 12 + mesesTranscurridos));
+    await esperar(140);
+  }
+  mesesTranscurridos = Math.round(mesesTranscurridos);
+  actualizarEdad();
+  encuadrar();
+  mesesTemporada += meses;
+  const nuevaTemporada = mesesTemporada >= 12;
+  if (nuevaTemporada) {
+    mesesTemporada = 0;
+    volumenQuitado = 0;
+  }
+  const pendientes = arbol.ramasPrioritariasPendientes().length;
+  if (pendientes > 0) terminado = false;
+  actualizarMarcador();
+  aviso(
+    `⏳ Pasó ${textoEdad(meses)}. ${pendientes > 0 ? `Hay ${pendientes} ${pendientes === 1 ? 'rama' : 'ramas'} para revisar.` : 'No hay nada urgente para podar.'}${nuevaTemporada ? ' Empieza una nueva temporada de poda.' : ''}`,
+    4000,
+  );
+  document.querySelectorAll<HTMLButtonElement>('.tiempo button').forEach((b) => (b.disabled = false));
+  creciendo = false;
+}
+
+document.querySelectorAll<HTMLButtonElement>('.tiempo button[data-meses]').forEach((b) =>
+  b.addEventListener('click', () => avanzar(Number(b.dataset.meses))),
+);
 
 // ---------- interfaz ----------
 

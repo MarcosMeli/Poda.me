@@ -21,6 +21,22 @@ export interface Especie {
   reglas: Partial<Record<Categoria, string>>;
   /** Pistas para encontrar cada problema. */
   pistas: Partial<Record<Categoria, string>>;
+  /** Cómo crece con el tiempo (para la línea de tiempo). */
+  crecimiento: {
+    /** Cuánto se alarga por año una rama principal (m). */
+    anual: number;
+    /** Edad de la planta al empezar (años). */
+    edadInicial: number;
+    /** Probabilidad por año de que aparezca un chupón / un hijuelo nuevo. */
+    chupon: number;
+    hijuelo: number;
+    /** Hasta qué nivel de ramificación brotan ramas nuevas. */
+    maxNivel: number;
+    /** Cada cuántos metros de crecimiento brota una rama lateral (por defecto 0.14). */
+    brote?: number;
+    /** Tope de ramas para que la simulación no se vuelva pesada (por defecto 450). */
+    maxRamas?: number;
+  };
   /** Forma recortada (topiaria) que hay que mantener, si la tiene. */
   forma?: { centro: THREE.Vector3; radio: number };
 }
@@ -94,6 +110,7 @@ const LIMONERO: Especie = {
   distanciaVista: 2.3,
   limiteCopa: 0.25,
   generar: generarLimonero,
+  crecimiento: { anual: 0.13, edadInicial: 6, chupon: 0.7, hijuelo: 0.4, maxNivel: 6 },
   reglas: {
     hijuelo: 'En los cítricos, todo lo que sale debajo del injerto se saca siempre.',
     chupon: 'Sacar chupones deja la energía para las ramas que dan limones.',
@@ -172,6 +189,7 @@ const LIMONERO_JOVEN: Especie = {
   distanciaVista: 1.6,
   limiteCopa: 0.3,
   generar: generarLimoneroJoven,
+  crecimiento: { anual: 0.3, edadInicial: 2, chupon: 0.5, hijuelo: 0.5, maxNivel: 6 },
   reglas: {
     hijuelo: 'Lo que nace debajo del injerto es del portainjerto: en un árbol joven se saca apenas aparece.',
     bajo: 'En la formación se limpia el tronco hasta 40–50 cm para que la copa arranque a buena altura.',
@@ -258,6 +276,7 @@ const OLIVO: Especie = {
   distanciaVista: 2.4,
   limiteCopa: 0.25,
   generar: generarOlivo,
+  crecimiento: { anual: 0.1, edadInicial: 15, chupon: 0.8, hijuelo: 0.8, maxNivel: 6 },
   reglas: {
     hijuelo: 'El olivo echa muchos brotes de pie (varetas). Se sacan siempre, desde donde nacen.',
     chupon: 'Los chupones del olivo crecen en el centro y le quitan luz a la copa. Se sacan enteros.',
@@ -363,6 +382,7 @@ const OLEA_TEXANA: Especie = {
   distanciaVista: 2.0,
   limiteCopa: 0.35,
   generar: generarOleaTexana,
+  crecimiento: { anual: 0.2, edadInicial: 5, chupon: 0.3, hijuelo: 0.5, maxNivel: 6 },
   forma: { centro: CENTRO_BOLA, radio: RADIO_BOLA },
   reglas: {
     sobresale: 'En un arbolito recortado en bola, las ramas que se salen del contorno se recortan a la altura de la forma.',
@@ -460,6 +480,7 @@ const LIQUIDAMBAR: Especie = {
   distanciaVista: 2.6,
   limiteCopa: 0.25,
   generar: generarLiquidambar,
+  crecimiento: { anual: 0.25, edadInicial: 8, chupon: 0.4, hijuelo: 0.4, maxNivel: 5 },
   reglas: {
     codominante: 'Dos guías del mismo grosor forman una horqueta débil que se parte con el viento. Se deja una sola guía.',
     hijuelo: 'Los rebrotes de raíz le quitan energía al árbol y desarman su forma. Se sacan al ras del suelo.',
@@ -541,6 +562,7 @@ const ROSAL: Especie = {
   distanciaVista: 1.5,
   limiteCopa: 0.75,
   generar: generarRosal,
+  crecimiento: { anual: 0.5, edadInicial: 4, chupon: 0, hijuelo: 0.3, maxNivel: 2, brote: 0.45, maxRamas: 170 },
   reglas: {
     seca: 'En los rosales, los tallos secos o ennegrecidos se sacan desde la base.',
     debil: 'Los tallos más finos que un lápiz no dan buenas flores: se sacan desde la base.',
