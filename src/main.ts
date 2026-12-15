@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import './estilos.css';
 import { crearEscena } from './escena';
-import { ArbolVisual, distanciaAlCuello, largoDe, puntoEn, radioEn, type Rama } from './arbol';
-import { ESPECIES, type Especie, type TipoArbol } from './especies';
+import { ArbolVisual, distanciaAlCuello, materialCorteza, largoDe, puntoEn, radioEn, type Rama } from './arbol';
+import { ESPECIES, type Especie, type EspecieId } from './especies';
 import { evaluarCorte, type Evaluacion } from './evaluacion';
 import { Interaccion, type Estado } from './interaccion';
 import { Tijera } from './tijera';
@@ -19,7 +19,7 @@ enRedimension((a) => tijera.ajustar(a));
 const COSTO_PISTA = 5;
 
 let arbol: ArbolVisual;
-let especie: Especie = ESPECIES.frutal;
+let especie: Especie = ESPECIES.limonero;
 let puntos = 0;
 let cortes = 0;
 let volumenQuitado = 0;
@@ -27,10 +27,10 @@ let terminado = false;
 const cayendo: { obj: THREE.Object3D; vel: number; giro: THREE.Vector3 }[] = [];
 let pista: { malla: THREE.Mesh; hasta: number } | null = null;
 
-function nuevoArbol(semilla = 7, tipo?: TipoArbol) {
+function nuevoArbol(semilla = 7, id?: EspecieId) {
   if (arbol) escena.remove(arbol.grupo);
-  if (tipo) {
-    especie = ESPECIES[tipo];
+  if (id) {
+    especie = ESPECIES[id];
     // Encuadre inicial según el tamaño de la planta
     controles.target.set(0, especie.alturaVista, 0);
     camara.position.set(especie.distanciaVista * 0.2, Math.max(1.2, especie.alturaVista + 0.5), especie.distanciaVista);
@@ -175,7 +175,7 @@ const interaccion = new Interaccion(canvas, camara, controles, escena, () => arb
 
 function quitarPista() {
   if (!pista) return;
-  (pista.malla.material as THREE.MeshStandardMaterial).emissive.setHex(0x000000);
+  materialCorteza(pista.malla).emissive.setHex(0x000000);
   pista = null;
 }
 
@@ -216,7 +216,7 @@ $('#btn-reiniciar').addEventListener('click', () => {
 });
 $('#tipo-arbol').addEventListener('change', (e) => {
   interaccion.cancelar();
-  nuevoArbol(7, (e.target as HTMLSelectElement).value as TipoArbol);
+  nuevoArbol(7, (e.target as HTMLSelectElement).value as EspecieId);
 });
 
 // Pantalla completa (en iPhone Safari no está disponible para páginas web)
@@ -239,7 +239,7 @@ canvas.addEventListener('pointerdown', () => ($('#resultado').hidden = true));
 
 // ---------- bucle ----------
 
-nuevoArbol(7, 'frutal');
+nuevoArbol(7, 'limonero');
 
 iniciar((dt) => {
   tijera.actualizar(dt);
@@ -255,8 +255,8 @@ iniciar((dt) => {
     }
   }
   if (pista) {
-    const m = pista.malla.material as THREE.MeshStandardMaterial;
-    const k = (Math.sin(performance.now() / 180) + 1) / 2;
+    const m = materialCorteza(pista.malla);
+    const k = 0.45 + 0.55 * ((Math.sin(performance.now() / 180) + 1) / 2);
     m.emissive.setRGB(0.9 * k, 0.6 * k, 0);
     if (performance.now() > pista.hasta) quitarPista();
   }

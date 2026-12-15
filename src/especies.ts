@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { type Apariencia, type Categoria, type Rama, crearConstructor, largoDe, ejeDe, puntoEn, radioEn, recorrer } from './arbol';
 
 export type TipoArbol = 'frutal' | 'ornamental' | 'floral';
+export type EspecieId = 'limonero' | 'olivo' | 'liquidambar' | 'rosal';
 
 /** Todo lo que define a una especie en el juego: cómo crece, cómo se ve y sus reglas propias. */
 export interface Especie {
@@ -102,6 +103,92 @@ const LIMONERO: Especie = {
     hijuelo: 'Mirá la base del tronco: hay un hijuelo debajo del injerto. Sacalo desde su nacimiento.',
     chupon: 'Hay un chupón: un brote verde, vertical y vigoroso. Sacalo entero junto a la rama que lo sostiene.',
     adentro: 'Hay una rama que crece hacia el centro de la copa. Sacala desde su base para abrir el centro.',
+  },
+};
+
+// ---------------------------------------------------------------- olivo ornamental (Olea europaea)
+
+function generarOlivo(semilla: number): Rama {
+  const { rnd, nueva, abrir, secar, agregarYemas } = crearConstructor(semilla);
+
+  // Tronco grueso y algo inclinado, con una copa en vaso de tres o cuatro ramas principales
+  const tronco = nueva(null, 0, new THREE.Vector3(0.08, 1, 0.05), 0.85, 0.1);
+  tronco.radioPunta = 0.08;
+  const NIVELES = 4;
+  const crecer = (rama: Rama) => {
+    if (rama.nivel >= NIVELES) return;
+    const dir = ejeDe(rama);
+    const cantidad = rama.nivel === 0 ? 4 : 3;
+    const largo = largoDe(rama);
+    for (let i = 0; i < cantidad; i++) {
+      const giro = (i / cantidad) * Math.PI * 2 + rnd() * 0.6;
+      const apertura = rama.nivel === 0 ? 0.6 + rnd() * 0.2 : 0.45 + rnd() * 0.4;
+      const t = rama.nivel === 0 ? 1 : 0.35 + (i / cantidad) * 0.55 + rnd() * 0.08;
+      const nuevoLargo = rama.nivel === 0 ? 0.6 + rnd() * 0.15 : largo * (0.55 + rnd() * 0.15);
+      crecer(nueva(rama, t, abrir(dir, apertura, giro, 0.05), nuevoLargo, radioEn(rama, t) * 0.7));
+    }
+  };
+  crecer(tronco);
+  const principales = [...tronco.hijas];
+
+  // Brotes de pie (varetas) al pie del tronco
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2 + rnd() * 0.8;
+    nueva(tronco, 0.03 + i * 0.04, new THREE.Vector3(Math.cos(ang) * 0.5, 1, Math.sin(ang) * 0.5), 0.35 + rnd() * 0.15, 0.01, 'hijuelo');
+  }
+  // Chupones verticales en el centro de la copa
+  [principales[0], principales[2]].forEach((p) => {
+    if (!p) return;
+    nueva(p, 0.3, new THREE.Vector3(rnd() * 0.1 - 0.05, 1, rnd() * 0.1 - 0.05), 0.65, radioEn(p, 0.3) * 0.45, 'chupon');
+  });
+  // Rama hacia adentro
+  {
+    const p = principales[1] ?? principales[0];
+    const pt = puntoEn(p, 0.55);
+    const d = new THREE.Vector3(-pt.x, 0, -pt.z).normalize();
+    d.y = 0.35;
+    nueva(p, 0.55, d, 0.45, radioEn(p, 0.55) * 0.5, 'adentro');
+  }
+  // Una rama seca
+  {
+    const nivel2: Rama[] = [];
+    recorrer(tronco, (r) => r.nivel === 2 && r.categoria === 'normal' && nivel2.push(r));
+    const r = nivel2[Math.floor(nivel2.length / 2)];
+    if (r) secar(r);
+  }
+
+  agregarYemas(tronco, 0.07);
+  return tronco;
+}
+
+const OLIVO: Especie = {
+  tipo: 'ornamental',
+  nombre: 'Olivo',
+  delNombre: 'del olivo',
+  apariencia: {
+    colorCorteza: 0x7a7266,
+    colorHoja: 0x7f9c6e,
+    hoja: [0.055, 0.011],
+    hojasPorTramo: 9,
+    hojasDesdeNivel: 2,
+    fruto: 'aceituna',
+    injerto: null,
+  },
+  alturaVista: 1.1,
+  distanciaVista: 2.4,
+  limiteCopa: 0.25,
+  generar: generarOlivo,
+  reglas: {
+    hijuelo: 'El olivo echa muchos brotes de pie (varetas). Se sacan siempre, desde donde nacen.',
+    chupon: 'Los chupones del olivo crecen en el centro y le quitan luz a la copa. Se sacan enteros.',
+    adentro: 'Al olivo se lo poda con el centro abierto para que entre la luz: dicen que tiene que poder pasar un pájaro volando.',
+    seca: 'La madera seca se saca primero: no aporta nada y puede alojar enfermedades.',
+  },
+  pistas: {
+    hijuelo: 'Mirá el pie del tronco: hay brotes de pie (varetas). Sacalos desde donde nacen.',
+    chupon: 'Hay chupones verticales en el centro de la copa. Sacalos enteros, junto a la rama.',
+    adentro: 'Hay una rama que se mete hacia el centro. Sacala desde su base para abrir el vaso.',
+    seca: 'Hay una rama seca (gris, sin hojas). Sacala entera, cortando por fuera del cuello.',
   },
 };
 
@@ -282,8 +369,9 @@ const ROSAL: Especie = {
   },
 };
 
-export const ESPECIES: Record<TipoArbol, Especie> = {
-  frutal: LIMONERO,
-  ornamental: LIQUIDAMBAR,
-  floral: ROSAL,
+export const ESPECIES: Record<EspecieId, Especie> = {
+  limonero: LIMONERO,
+  olivo: OLIVO,
+  liquidambar: LIQUIDAMBAR,
+  rosal: ROSAL,
 };
