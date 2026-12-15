@@ -1,6 +1,23 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/** Estructura de datos de una rama. El prototipo de poda la va a usar para evaluar cortes. */
+/**
+ * Tipos de rama que reconoce el juego.
+ * - normal: rama sana
+ * - seca: madera muerta (prioridad 1)
+ * - hijuelo: brote que sale debajo del injerto (siempre se saca)
+ * - chupon: brote vertical muy vigoroso
+ * - adentro: rama que crece hacia el centro de la copa
+ */
+export type Categoria = 'normal' | 'seca' | 'hijuelo' | 'chupon' | 'adentro';
+
+export interface Yema {
+  /** Posición a lo largo de la rama (0 = base, 1 = punta). */
+  t: number;
+  /** Dirección hacia donde apunta la yema (perpendicular a la rama). */
+  dir: THREE.Vector3;
+}
+
 export interface Rama {
   id: number;
   inicio: THREE.Vector3;
@@ -9,7 +26,40 @@ export interface Rama {
   radioPunta: number;
   nivel: number;
   padre: Rama | null;
+  /** Dónde nace sobre la rama madre (0 a 1). */
+  tEnPadre: number;
   hijas: Rama[];
+  categoria: Categoria;
+  /** true si es la rama "raíz" de un problema que hay que corregir (cuenta para el objetivo). */
+  prioritaria: boolean;
+  yemas: Yema[];
+  eliminada: boolean;
+}
+
+// ---------- utilidades geométricas ----------
+
+export const largoDe = (r: Rama) => r.inicio.distanceTo(r.fin);
+export const ejeDe = (r: Rama) => r.fin.clone().sub(r.inicio).normalize();
+export const puntoEn = (r: Rama, t: number) => r.inicio.clone().lerp(r.fin, t);
+export const radioEn = (r: Rama, t: number) => r.radioBase + (r.radioPunta - r.radioBase) * t;
+
+export function volumenDe(r: Rama) {
+  const L = largoDe(r);
+  return (Math.PI * L * (r.radioBase ** 2 + r.radioBase * r.radioPunta + r.radioPunta ** 2)) / 3;
+}
+
+export function recorrer(rama: Rama, visitar: (r: Rama) => void) {
+  visitar(rama);
+  rama.hijas.forEach((h) => recorrer(h, visitar));
+}
+
+/** Distancia desde la superficie de la rama madre hasta el punto t (aprox. dónde está el cuello). */
+export function distanciaAlCuello(r: Rama, t: number) {
+  if (!r.padre) return t * largoDe(r);
+  const angulo = ejeDe(r).angleTo(ejeDe(r.padre));
+  const rp = radioEn(r.padre, r.tEnPadre);
+  const enterrado = Math.min(rp / Math.max(Math.sin(angulo), 0.3), rp * 1.6);
+  return t * largoDe(r) - enterrado;
 }
 
 /** Generador pseudoaleatorio con semilla, para que el mismo árbol salga siempre igual. */
@@ -21,130 +71,363 @@ function aleatorio(semilla: number) {
   };
 }
 
-export interface OpcionesArbol {
-  semilla?: number;
-  niveles?: number;
+function perpendicular(dir: THREE.Vector3) {
+  const ref = Math.abs(dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  return ref.clone().sub(dir.clone().multiplyScalar(ref.dot(dir))).normalize();
 }
 
-/** Genera la estructura de ramas de un limonero simple: tronco corto y copa redondeada. */
-export function generarLimonero({ semilla = 7, niveles = 4 }: OpcionesArbol = {}): Rama {
+/** Altura del injerto sobre el tronco (en t del tronco). */
+export const T_INJERTO = 0.4;
+
+// ---------- generación del limonero ----------
+
+export function generarLimonero(semilla = 7): Rama {
   const rnd = aleatorio(semilla);
   let siguienteId = 0;
 
-  const crear = (
-    inicio: THREE.Vector3,
+  const nueva = (
+    padre: Rama | null,
+    tEnPadre: number,
     direccion: THREE.Vector3,
     largo: number,
     radio: number,
-    nivel: number,
-    padre: Rama | null,
+    categoria: Categoria = 'normal',
   ): Rama => {
-    const fin = inicio.clone().addScaledVector(direccion, largo);
+    const inicio = padre ? puntoEn(padre, tEnPadre) : new THREE.Vector3();
     const rama: Rama = {
       id: siguienteId++,
       inicio,
-      fin,
+      fin: inicio.clone().addScaledVector(direccion.clone().normalize(), largo),
       radioBase: radio,
-      radioPunta: radio * 0.65,
-      nivel,
+      radioPunta: radio * 0.6,
+      nivel: padre ? padre.nivel + 1 : 0,
       padre,
+      tEnPadre,
       hijas: [],
+      categoria,
+      prioritaria: categoria !== 'normal',
+      yemas: [],
+      eliminada: false,
     };
-    if (nivel < niveles) {
-      const cantidad = nivel === 0 ? 4 : 2 + Math.floor(rnd() * 2);
-      for (let i = 0; i < cantidad; i++) {
-        const giro = (i / cantidad) * Math.PI * 2 + rnd() * 0.8;
-        const apertura = nivel === 0 ? 0.75 + rnd() * 0.25 : 0.35 + rnd() * 0.45;
-        // Rotamos la dirección del padre: apertura respecto del eje y giro alrededor de él
-        const eje = new THREE.Vector3(1, 0, 0);
-        if (Math.abs(direccion.x) > 0.9) eje.set(0, 0, 1);
-        const perpendicular = eje.cross(direccion).normalize();
-        const nueva = direccion
-          .clone()
-          .applyAxisAngle(perpendicular, apertura)
-          .applyAxisAngle(direccion, giro)
-          .normalize();
-        // Leve tendencia hacia arriba, como hacen las ramas buscando luz
-        nueva.y += 0.15;
-        nueva.normalize();
-        const desde = nivel === 0 ? fin.clone() : inicio.clone().lerp(fin, 0.55 + rnd() * 0.45);
-        rama.hijas.push(
-          crear(desde, nueva, largo * (0.62 + rnd() * 0.15), rama.radioPunta * 0.8, nivel + 1, rama),
-        );
-      }
-    }
+    padre?.hijas.push(rama);
     return rama;
   };
 
-  return crear(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), 0.9, 0.09, 0, null);
-}
+  const NIVELES = 4;
+  const crecer = (rama: Rama) => {
+    if (rama.nivel >= NIVELES) return;
+    const dir = ejeDe(rama);
+    const cantidad = rama.nivel === 0 ? 4 : 2 + Math.floor(rnd() * 2);
+    const largo = largoDe(rama);
+    for (let i = 0; i < cantidad; i++) {
+      const giro = (i / cantidad) * Math.PI * 2 + rnd() * 0.7;
+      const apertura = rama.nivel === 0 ? 0.85 + rnd() * 0.2 : 0.4 + rnd() * 0.4;
+      const nd = dir
+        .clone()
+        .applyAxisAngle(perpendicular(dir), apertura)
+        .applyAxisAngle(dir, giro);
+      nd.y += 0.2;
+      nd.normalize();
+      const t = rama.nivel === 0 ? 1 : 0.5 + rnd() * 0.45;
+      const nuevoLargo = rama.nivel === 0 ? 0.75 + rnd() * 0.15 : largo * (0.6 + rnd() * 0.15);
+      const hija = nueva(rama, t, nd, nuevoLargo, radioEn(rama, t) * 0.75);
+      crecer(hija);
+    }
+  };
 
-/** Recorre todas las ramas del árbol. */
-export function recorrer(rama: Rama, visitar: (r: Rama) => void) {
-  visitar(rama);
-  rama.hijas.forEach((h) => recorrer(h, visitar));
-}
+  const tronco = nueva(null, 0, new THREE.Vector3(0, 1, 0), 0.7, 0.085);
+  tronco.radioPunta = 0.07;
+  crecer(tronco);
 
-/** Construye la malla 3D del árbol: ramas como cilindros y hojas como esferas instanciadas. */
-export function construirMalla(raiz: Rama): THREE.Group {
-  const grupo = new THREE.Group();
-  grupo.name = 'arbol';
+  // --- problemas típicos que el jugador tiene que corregir ---
+  const principales = tronco.hijas;
 
-  const corteza = new THREE.MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.95 });
-  const arriba = new THREE.Vector3(0, 1, 0);
-  const puntas: THREE.Vector3[] = [];
+  // Hijuelos: salen del tronco por debajo del injerto
+  for (let i = 0; i < 2; i++) {
+    const ang = rnd() * Math.PI * 2;
+    const d = new THREE.Vector3(Math.cos(ang), 1.1, Math.sin(ang));
+    nueva(tronco, 0.12 + i * 0.13, d, 0.4 + rnd() * 0.15, 0.016, 'hijuelo');
+  }
 
-  recorrer(raiz, (r) => {
-    const largo = r.inicio.distanceTo(r.fin);
-    const geo = new THREE.CylinderGeometry(r.radioPunta, r.radioBase, largo, 8, 1);
-    geo.translate(0, largo / 2, 0);
-    const malla = new THREE.Mesh(geo, corteza);
-    malla.position.copy(r.inicio);
-    malla.quaternion.setFromUnitVectors(arriba, r.fin.clone().sub(r.inicio).normalize());
-    malla.castShadow = true;
-    malla.userData.rama = r;
-    grupo.add(malla);
-    if (r.hijas.length === 0) puntas.push(r.fin);
+  // Chupones: verticales y vigorosos sobre las ramas principales
+  [principales[0], principales[2]].forEach((p) => {
+    if (!p) return;
+    const t = 0.35 + rnd() * 0.25;
+    nueva(p, t, new THREE.Vector3(rnd() * 0.1 - 0.05, 1, rnd() * 0.1 - 0.05), 0.75, radioEn(p, t) * 0.5, 'chupon');
   });
 
-  // Follaje: racimos de hojas alrededor de cada punta
-  const rnd = aleatorio(99);
-  const porPunta = 6;
-  const hojas = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(0.14, 1),
-    new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 0.8, flatShading: true }),
-    puntas.length * porPunta,
-  );
-  const m = new THREE.Matrix4();
-  let i = 0;
-  for (const p of puntas) {
-    for (let k = 0; k < porPunta; k++) {
-      const off = new THREE.Vector3(rnd() - 0.5, rnd() - 0.3, rnd() - 0.5).multiplyScalar(0.35);
-      const s = 0.7 + rnd() * 0.6;
-      m.compose(p.clone().add(off), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
-      hojas.setMatrixAt(i++, m);
-    }
+  // Rama hacia adentro de la copa
+  {
+    const p = principales[1] ?? principales[0];
+    const t = 0.65;
+    const pt = puntoEn(p, t);
+    const haciaAdentro = new THREE.Vector3(-pt.x, 0, -pt.z).normalize();
+    haciaAdentro.y = 0.45;
+    nueva(p, t, haciaAdentro, 0.5, radioEn(p, t) * 0.5, 'adentro');
   }
-  hojas.castShadow = true;
-  grupo.add(hojas);
 
-  // Algunos limones entre el follaje
-  const limones = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.045, 12, 8),
-    new THREE.MeshStandardMaterial({ color: 0xf2d43a, roughness: 0.5 }),
-    Math.ceil(puntas.length / 2),
-  );
-  puntas
-    .filter((_, idx) => idx % 2 === 0)
-    .forEach((p, idx) => {
-      m.compose(
-        p.clone().add(new THREE.Vector3(rnd() - 0.5, -0.15, rnd() - 0.5).multiplyScalar(0.4)),
-        new THREE.Quaternion(),
-        new THREE.Vector3(1, 1.3, 1),
-      );
-      limones.setMatrixAt(idx, m);
+  // Ramas secas: tomamos dos ramas de nivel 2 sanas y las "secamos" con todo lo que tienen
+  const nivel2: Rama[] = [];
+  recorrer(tronco, (r) => {
+    if (r.nivel === 2 && r.categoria === 'normal') nivel2.push(r);
+  });
+  [nivel2[1], nivel2[Math.floor(nivel2.length * 0.6)]].forEach((r) => {
+    if (!r) return;
+    recorrer(r, (x) => {
+      x.categoria = 'seca';
+      x.prioritaria = false;
     });
-  grupo.add(limones);
+    r.prioritaria = true;
+  });
 
-  return grupo;
+  // Yemas a lo largo de cada rama (no en el tronco)
+  recorrer(tronco, (r) => {
+    if (r.nivel === 0) return;
+    const L = largoDe(r);
+    const eje = ejeDe(r);
+    const base = perpendicular(eje);
+    const paso = 0.075;
+    let i = 0;
+    for (let d = 0.06; d < L - 0.02; d += paso, i++) {
+      const dir = base.clone().applyAxisAngle(eje, i * 2.4 + rnd() * 0.3).normalize();
+      r.yemas.push({ t: d / L, dir });
+    }
+  });
+
+  return tronco;
+}
+
+// ---------- representación 3D ----------
+
+interface Extra {
+  obj: THREE.Object3D;
+  t: number;
+}
+
+interface PartesRama {
+  cilindro: THREE.Mesh;
+  yemas: { yema: Yema; malla: THREE.Mesh }[];
+  extras: Extra[];
+}
+
+const MAT_CORTEZA = new THREE.MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.95 });
+const MAT_JOVEN = new THREE.MeshStandardMaterial({ color: 0x6f7a3c, roughness: 0.9 });
+const MAT_SECA = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 1 });
+const MAT_YEMA = new THREE.MeshStandardMaterial({ color: 0x8fae4a, roughness: 0.7 });
+export const MAT_YEMA_RESALTADA = new THREE.MeshStandardMaterial({
+  color: 0xffe14d,
+  emissive: 0xffc400,
+  emissiveIntensity: 0.8,
+});
+const MAT_HOJA = new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 0.75, flatShading: true });
+const MAT_LIMON = new THREE.MeshStandardMaterial({ color: 0xf2d43a, roughness: 0.5 });
+const MAT_HERIDA = new THREE.MeshStandardMaterial({ color: 0xe8d3a8, roughness: 0.9 });
+
+const GEO_YEMA = new THREE.SphereGeometry(0.009, 8, 6);
+const ARRIBA = new THREE.Vector3(0, 1, 0);
+
+function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, rA: number, rB: number, mat: THREE.Material) {
+  const largo = a.distanceTo(b);
+  const geo = new THREE.CylinderGeometry(rB, rA, largo, 10, 1);
+  geo.translate(0, largo / 2, 0);
+  const malla = new THREE.Mesh(geo, mat);
+  malla.position.copy(a);
+  malla.quaternion.setFromUnitVectors(ARRIBA, b.clone().sub(a).normalize());
+  malla.castShadow = true;
+  return malla;
+}
+
+function materialPara(r: Rama) {
+  if (r.categoria === 'seca') return MAT_SECA.clone();
+  if (r.categoria === 'chupon' || r.categoria === 'hijuelo') return MAT_JOVEN.clone();
+  return MAT_CORTEZA.clone();
+}
+
+export interface ResultadoCorte {
+  /** Objetos que se desprendieron (para animar su caída). */
+  caidos: THREE.Object3D[];
+  volumenQuitado: number;
+}
+
+export class ArbolVisual {
+  readonly grupo = new THREE.Group();
+  readonly raiz: Rama;
+  readonly volumenCopa: number;
+  private partes = new Map<number, PartesRama>();
+  private ramas = new Map<number, Rama>();
+  private rnd = aleatorio(99);
+
+  constructor(raiz: Rama) {
+    this.raiz = raiz;
+    this.grupo.name = 'arbol';
+    let vol = 0;
+    recorrer(raiz, (r) => {
+      this.ramas.set(r.id, r);
+      if (r.nivel > 0) vol += volumenDe(r);
+      this.construirRama(r);
+    });
+    this.volumenCopa = vol;
+
+    // Marca del injerto: un leve engrosamiento en el tronco
+    const injerto = new THREE.Mesh(
+      new THREE.TorusGeometry(radioEn(raiz, T_INJERTO) * 1.02, 0.012, 8, 24),
+      MAT_CORTEZA,
+    );
+    injerto.position.copy(puntoEn(raiz, T_INJERTO));
+    injerto.rotation.x = Math.PI / 2;
+    this.grupo.add(injerto);
+  }
+
+  private construirRama(r: Rama) {
+    const cilindro = cilindroEntre(r.inicio, r.fin, r.radioBase, r.radioPunta, materialPara(r));
+    cilindro.userData.rama = r;
+    this.grupo.add(cilindro);
+
+    const yemas = r.yemas.map((yema) => {
+      const malla = new THREE.Mesh(GEO_YEMA, MAT_YEMA);
+      malla.position.copy(puntoEn(r, yema.t)).addScaledVector(yema.dir, radioEn(r, yema.t) * 0.9);
+      malla.scale.set(1, 1.4, 1);
+      malla.quaternion.setFromUnitVectors(ARRIBA, yema.dir.clone().add(ejeDe(r)).normalize());
+      if (r.categoria !== 'seca') this.grupo.add(malla);
+      return { yema, malla };
+    });
+
+    const extras: Extra[] = [];
+    const conHojas = r.categoria !== 'seca' && r.nivel >= 2 && (r.hijas.length === 0 || r.categoria !== 'normal');
+    if (conHojas) {
+      const tramos: [number, number][] = [
+        [0.3, 0.55],
+        [0.55, 0.78],
+        [0.78, 1.02],
+      ];
+      for (const [t0, t1] of tramos) {
+        const hojas = this.racimoDeHojas(r, t0, t1, 7);
+        this.grupo.add(hojas);
+        extras.push({ obj: hojas, t: t0 });
+      }
+      if (r.categoria === 'normal' && this.rnd() < 0.5) {
+        const t = 0.6 + this.rnd() * 0.3;
+        const limon = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), MAT_LIMON);
+        limon.scale.set(1, 1.3, 1);
+        limon.position.copy(puntoEn(r, t)).add(new THREE.Vector3(0, -0.06, 0));
+        limon.castShadow = true;
+        this.grupo.add(limon);
+        extras.push({ obj: limon, t });
+      }
+    }
+    this.partes.set(r.id, { cilindro, yemas, extras });
+  }
+
+  private racimoDeHojas(r: Rama, t0: number, t1: number, cantidad: number) {
+    const geos: THREE.BufferGeometry[] = [];
+    const eje = ejeDe(r);
+    const base = perpendicular(eje);
+    for (let i = 0; i < cantidad; i++) {
+      const t = Math.min(1, t0 + (t1 - t0) * this.rnd());
+      const lado = base.clone().applyAxisAngle(eje, this.rnd() * Math.PI * 2);
+      const g = new THREE.SphereGeometry(1, 5, 3);
+      g.scale(0.022, 0.006, 0.05);
+      const q = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        lado.clone().add(eje.clone().multiplyScalar(0.6)).normalize(),
+      );
+      g.applyQuaternion(q);
+      const pos = puntoEn(r, t).addScaledVector(lado, radioEn(r, t) + 0.035);
+      g.translate(pos.x, pos.y, pos.z);
+      geos.push(g);
+    }
+    const malla = new THREE.Mesh(mergeGeometries(geos), MAT_HOJA);
+    malla.castShadow = true;
+    malla.userData.follaje = true;
+    return malla;
+  }
+
+  /** Mallas sobre las que se puede apuntar (solo madera, nunca hojas). */
+  get seleccionables(): THREE.Object3D[] {
+    const lista: THREE.Object3D[] = [];
+    this.partes.forEach((p, id) => {
+      if (!this.ramas.get(id)!.eliminada) lista.push(p.cilindro);
+    });
+    return lista;
+  }
+
+  mallaDe(r: Rama) {
+    return this.partes.get(r.id)?.cilindro;
+  }
+
+  mallaYema(r: Rama, y: Yema) {
+    return this.partes.get(r.id)?.yemas.find((x) => x.yema === y)?.malla;
+  }
+
+  /** Muestra u oculta el follaje para ver mejor la estructura. */
+  mostrarFollaje(visible: boolean) {
+    this.grupo.traverse((o) => {
+      if (o.userData.follaje) o.visible = visible;
+    });
+  }
+
+  ramasPrioritariasPendientes(): Rama[] {
+    const orden: Categoria[] = ['seca', 'hijuelo', 'chupon', 'adentro'];
+    return [...this.ramas.values()]
+      .filter((r) => r.prioritaria && !r.eliminada)
+      .sort((a, b) => orden.indexOf(a.categoria) - orden.indexOf(b.categoria));
+  }
+
+  /** Aplica un corte en la rama `r` a la altura `t`, con el plano de corte de normal `normal`. */
+  cortar(r: Rama, t: number, normal: THREE.Vector3): ResultadoCorte {
+    const caidos: THREE.Object3D[] = [];
+    let volumenQuitado = 0;
+    const partes = this.partes.get(r.id)!;
+    const punto = puntoEn(r, t);
+    const radioCorte = radioEn(r, t);
+
+    // Pedazo de la propia rama que cae
+    const pedazo = cilindroEntre(punto, r.fin, radioCorte, r.radioPunta, partes.cilindro.material as THREE.Material);
+    caidos.push(pedazo);
+    volumenQuitado += volumenDe({ ...r, inicio: punto, radioBase: radioCorte });
+
+    // Yemas y extras por encima del corte
+    partes.yemas
+      .filter((y) => y.yema.t > t)
+      .forEach((y) => caidos.push(y.malla));
+    partes.yemas = partes.yemas.filter((y) => y.yema.t <= t);
+    r.yemas = r.yemas.filter((y) => y.t <= t);
+    partes.extras
+      .filter((e) => e.t > t - 0.05)
+      .forEach((e) => caidos.push(e.obj));
+    partes.extras = partes.extras.filter((e) => e.t <= t - 0.05);
+
+    // Ramas hijas que nacen por encima del corte, con todo lo que tienen
+    const quitadas = r.hijas.filter((h) => h.tEnPadre > t);
+    r.hijas = r.hijas.filter((h) => h.tEnPadre <= t);
+    quitadas.forEach((h) =>
+      recorrer(h, (x) => {
+        x.eliminada = true;
+        volumenQuitado += volumenDe(x);
+        const p = this.partes.get(x.id)!;
+        caidos.push(p.cilindro, ...p.yemas.map((y) => y.malla), ...p.extras.map((e) => e.obj));
+      }),
+    );
+
+    // Lo que queda de la rama: un cilindro más corto con la herida del corte
+    this.grupo.remove(partes.cilindro);
+    r.fin = punto;
+    r.radioPunta = radioCorte;
+    const resto = cilindroEntre(r.inicio, r.fin, r.radioBase, r.radioPunta, partes.cilindro.material as THREE.Material);
+    resto.userData.rama = r;
+    partes.cilindro = resto;
+    this.grupo.add(resto);
+
+    const herida = new THREE.Mesh(new THREE.CircleGeometry(radioCorte * 1.05, 16), MAT_HERIDA);
+    herida.position.copy(punto);
+    herida.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal.clone().normalize());
+    this.grupo.add(herida);
+
+    // Si se cortó cerca de la base, la rama se considera eliminada
+    if (distanciaAlCuello(r, t) < 0.08) r.eliminada = true;
+
+    // Lo que cae deja de ser parte del árbol
+    this.grupo.add(pedazo);
+    return { caidos, volumenQuitado };
+  }
 }

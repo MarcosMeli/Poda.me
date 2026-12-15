@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="theme-color" content="#2f6b3a" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✂️</text></svg>" />
   <title>Poda.Me · Aprendé a podar</title>
-  
 </head>
 <body>
   <canvas id="escena"></canvas>
@@ -14,21 +14,43 @@
     <header class="barra">
       <h1 class="logo">Poda.Me</h1>
       <label class="selector">
-        <span>Tipo de árbol</span>
+        <span>Árbol</span>
         <select id="tipo-arbol">
           <option value="frutal">Frutal · Limonero</option>
           <option value="ornamental" disabled>Ornamental (pronto)</option>
           <option value="floral" disabled>Floral (pronto)</option>
         </select>
       </label>
-      <a class="boton" href="./guia/" target="_blank" rel="noopener">Guía de poda</a>
+      <div class="acciones">
+        <button id="btn-pista" class="boton">💡 Pista</button>
+        <button id="btn-follaje" class="boton secundario" aria-pressed="true">🍃 Follaje</button>
+        <button id="btn-reiniciar" class="boton secundario">↺ Nuevo</button>
+        <a class="boton secundario" href="./guia/" target="_blank" rel="noopener">📖 Guía</a>
+      </div>
     </header>
 
-    <div id="mira" aria-hidden="true"></div>
+    <section class="marcador" aria-live="polite">
+      <div><span class="etiqueta">Puntos</span><strong id="puntos">0</strong></div>
+      <div><span class="etiqueta">Cortes</span><strong id="cortes">0</strong></div>
+      <div><span class="etiqueta">Pendientes</span><strong id="pendientes">0</strong></div>
+      <div><span class="etiqueta">Copa podada</span><strong id="podado">0%</strong></div>
+    </section>
 
-    <footer class="ayuda" id="ayuda">
-      Arrastrá para girar alrededor del árbol · Rueda o pellizco para acercarte
-    </footer>
+    <div id="angulo" class="angulo" hidden>
+      <span id="angulo-valor">0°</span>
+      <button id="btn-cortar" class="boton">✂️ Cortar</button>
+      <button id="btn-cancelar" class="boton secundario">Cancelar</button>
+    </div>
+
+    <aside id="resultado" class="resultado" hidden>
+      <button id="btn-cerrar-resultado" class="cerrar" aria-label="Cerrar">×</button>
+      <h2><span id="resultado-titulo"></span> <span id="resultado-total" class="total"></span></h2>
+      <ul id="resultado-criterios"></ul>
+    </aside>
+
+    <div id="aviso" class="aviso" hidden></div>
+
+    <footer class="ayuda" id="ayuda"></footer>
   </div>
 
   <script type="module" src="./src/main.ts"></script>
