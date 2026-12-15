@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * - codominante: segunda guía que compite con la principal (ornamentales)
  * - cruzada: rama que cruza la copa y roza a otras
  * - debil: tallo más fino que un lápiz (rosales)
+ * - bajo: brote en el tronco por debajo de la altura de la copa (árboles en formación)
  * - sobresale: rama que se sale de la forma recortada (topiaria); se recorta al contorno
  */
 export type Categoria =
@@ -22,7 +23,8 @@ export type Categoria =
   | 'codominante'
   | 'cruzada'
   | 'debil'
-  | 'sobresale';
+  | 'sobresale'
+  | 'bajo';
 
 export interface Yema {
   /** Posición a lo largo de la rama (0 = base, 1 = punta). */
@@ -428,7 +430,7 @@ export class ArbolVisual {
   }
 
   ramasPrioritariasPendientes(): Rama[] {
-    const orden: Categoria[] = ['seca', 'hijuelo', 'codominante', 'debil', 'chupon', 'cruzada', 'adentro', 'sobresale'];
+    const orden: Categoria[] = ['seca', 'hijuelo', 'codominante', 'bajo', 'debil', 'chupon', 'cruzada', 'adentro', 'sobresale'];
     return [...this.ramas.values()]
       .filter((r) => r.prioritaria && !r.eliminada)
       .sort((a, b) => orden.indexOf(a.categoria) - orden.indexOf(b.categoria));

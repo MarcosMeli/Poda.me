@@ -53,6 +53,7 @@ const DESCRIPCION: Record<string, string> = {
   cruzada: 'Rama cruzada: atraviesa la copa y roza a otras ramas.',
   debil: 'Tallo débil: más fino que un lápiz, no va a dar buenas flores.',
   sobresale: 'Rama que se sale de la forma recortada.',
+  bajo: 'Brote demasiado bajo en el tronco, por debajo de donde va a empezar la copa.',
 };
 
 export function inclinacion(rama: Rama, normal: THREE.Vector3) {
@@ -282,7 +283,7 @@ export function evaluarCorte({ rama, t, normal, prioritariasPendientes, especie 
       puntos = 7;
       texto = floral
         ? 'Ya sacaste lo prioritario. Ahora acortá los tallos sanos a 30–50 cm sobre una yema hacia afuera.'
-        : `Ya sacaste lo prioritario. Recordá que ${especie.nombre.toLowerCase() === 'limonero' ? 'el limonero necesita' : 'los ornamentales necesitan'} poca poda.`;
+        : `Ya sacaste lo prioritario. Recordá que ${especie.tipo === 'frutal' ? 'el limonero necesita' : 'los ornamentales necesitan'} poca poda.`;
     }
     criterios.push({ nombre: `Reglas ${especie.delNombre}`, puntos, max: 10, texto });
   }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type Apariencia, type Categoria, type Rama, crearConstructor, largoDe, ejeDe, puntoEn, radioEn, recorrer } from './arbol';
 
 export type TipoArbol = 'frutal' | 'ornamental' | 'floral';
-export type EspecieId = 'limonero' | 'olivo' | 'oleaTexana' | 'liquidambar' | 'rosal';
+export type EspecieId = 'limonero' | 'limoneroJoven' | 'olivo' | 'oleaTexana' | 'liquidambar' | 'rosal';
 
 /** Todo lo que define a una especie en el juego: cómo crece, cómo se ve y sus reglas propias. */
 export interface Especie {
@@ -105,6 +105,84 @@ const LIMONERO: Especie = {
     hijuelo: 'Mirá la base del tronco: hay un hijuelo debajo del injerto. Sacalo desde su nacimiento.',
     chupon: 'Hay un chupón: un brote verde, vertical y vigoroso. Sacalo entero junto a la rama que lo sostiene.',
     adentro: 'Hay una rama que crece hacia el centro de la copa. Sacala desde su base para abrir el centro.',
+  },
+};
+
+// ---------------------------------------------------------------- limonero joven (poda de formación)
+
+function generarLimoneroJoven(semilla: number): Rama {
+  const { rnd, nueva, abrir, agregarYemas } = crearConstructor(semilla);
+  const ARRIBA = new THREE.Vector3(0, 1, 0);
+
+  // Plantita de 2 años: tronco corto con el injerto y una guía central
+  const tronco = nueva(null, 0, ARRIBA, 0.38, 0.026);
+  tronco.radioPunta = 0.022;
+  const guia = nueva(tronco, 1, new THREE.Vector3(0.03, 1, -0.02), 0.85, 0.02);
+  guia.esLider = true;
+  guia.radioPunta = 0.007;
+
+  // Ramas madre bien repartidas: en espiral alrededor de la guía, separadas en altura y con ángulo abierto
+  const giro0 = rnd() * Math.PI * 2;
+  [0.22, 0.42, 0.6, 0.78].forEach((t, i) => {
+    const d = abrir(ARRIBA, 0.95 + rnd() * 0.15, giro0 + i * 2.2, 0.25);
+    const madre = nueva(guia, t, d, 0.42 - i * 0.05, radioEn(guia, t) * 0.65);
+    for (let k = 0; k < 2; k++) {
+      const tk = 0.45 + k * 0.35;
+      const h = nueva(madre, tk, abrir(ejeDe(madre), 0.6 + rnd() * 0.3, rnd() * Math.PI * 2, 0.2), 0.16 + rnd() * 0.06, radioEn(madre, tk) * 0.6);
+      h.radioPunta = h.radioBase * 0.7;
+    }
+  });
+  // Brotecitos en la punta de la guía, para que tenga hojas arriba
+  for (let k = 0; k < 2; k++) {
+    nueva(guia, 0.9 + k * 0.05, abrir(ARRIBA, 0.6, giro0 + k * 3, 0.3), 0.14, 0.004);
+  }
+
+  // Problemas típicos de un árbol en formación
+  nueva(tronco, 0.18, new THREE.Vector3(0.8, 0.9, 0.3), 0.3, 0.006, 'hijuelo'); // debajo del injerto
+  nueva(tronco, 0.75, new THREE.Vector3(-0.7, 0.8, 0.4), 0.3, 0.006, 'bajo'); // en el tronco, muy bajo
+  nueva(guia, 0.06, new THREE.Vector3(0.3, 0.7, -0.8), 0.28, 0.006, 'bajo');
+  // Una rama que compite con la guía: casi vertical y pegada a ella
+  nueva(guia, 0.5, abrir(ARRIBA, 0.18, giro0 + 1, 0), 0.55, radioEn(guia, 0.5) * 0.8, 'codominante');
+  // Una rama de ángulo cerrado y que cruza hacia el centro
+  {
+    const p = guia.hijas[1];
+    const pt = puntoEn(p, 0.6);
+    const d = new THREE.Vector3(-pt.x, 0.15, -pt.z).normalize();
+    nueva(p, 0.6, d, 0.3, radioEn(p, 0.6) * 0.6, 'cruzada');
+  }
+
+  agregarYemas(tronco, 0.05);
+  return tronco;
+}
+
+const LIMONERO_JOVEN: Especie = {
+  tipo: 'frutal',
+  nombre: 'Limonero joven',
+  delNombre: 'de la poda de formación',
+  apariencia: {
+    colorCorteza: 0x6f6a3e,
+    colorHoja: 0x3a8a3c,
+    hoja: [0.045, 0.02],
+    hojasPorTramo: 6,
+    hojasDesdeNivel: 1,
+    fruto: null,
+    injerto: 0.45,
+  },
+  alturaVista: 0.75,
+  distanciaVista: 1.6,
+  limiteCopa: 0.3,
+  generar: generarLimoneroJoven,
+  reglas: {
+    hijuelo: 'Lo que nace debajo del injerto es del portainjerto: en un árbol joven se saca apenas aparece.',
+    bajo: 'En la formación se limpia el tronco hasta 40–50 cm para que la copa arranque a buena altura.',
+    codominante: 'Una sola guía fuerte: si dos ejes compiten, se forma una horqueta débil que se puede abrir con el peso de la fruta.',
+    cruzada: 'Las ramas madre tienen que salir abiertas y hacia afuera. Una rama de ángulo cerrado que va hacia el centro se saca.',
+  },
+  pistas: {
+    hijuelo: 'Mirá debajo del injerto: hay un brote del portainjerto. Sacalo desde donde nace.',
+    bajo: 'Hay brotes muy bajos en el tronco. Sacalos para dejar el tronco limpio hasta unos 45 cm.',
+    codominante: 'Hay una rama casi vertical que compite con la guía. Sacala desde su base y dejá un solo eje.',
+    cruzada: 'Hay una rama que sale cerrada hacia el centro. Sacala desde su base.',
   },
 };
 
@@ -479,6 +557,7 @@ const ROSAL: Especie = {
 
 export const ESPECIES: Record<EspecieId, Especie> = {
   limonero: LIMONERO,
+  limoneroJoven: LIMONERO_JOVEN,
   olivo: OLIVO,
   oleaTexana: OLEA_TEXANA,
   liquidambar: LIQUIDAMBAR,
