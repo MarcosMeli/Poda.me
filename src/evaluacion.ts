@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { type Rama, distanciaAlCuello, ejeDe, largoDe, puntoEn } from './arbol';
+import type { Especie } from './especies';
 
 /**
  * Evaluación de un corte según las reglas de la guía de poda (public/guia/).
- * Total: 100 puntos = rama correcta 30 + ubicación 25 + ángulo 20 + orientación 15 + reglas del limonero 10.
+ * Total: 100 puntos = rama correcta 30 + ubicación 25 + ángulo 20 + orientación 15 + reglas de la especie 10.
  */
 
 export interface Criterio {
@@ -27,6 +28,7 @@ export interface DatosCorte {
   normal: THREE.Vector3;
   /** Cuántas ramas prioritarias quedan (sin contar la que se está cortando). */
   prioritariasPendientes: number;
+  especie: Especie;
 }
 
 /** Hasta esta distancia del cuello (m) el corte se considera un raleo (sacar la rama entera). */
@@ -42,16 +44,14 @@ function decae(valor: number, desde: number, hasta: number, max: number) {
   return Math.round(max * (1 - (valor - desde) / (hasta - desde)));
 }
 
-/** Categoría efectiva: una rama dentro de una rama seca también está seca. */
-function categoriaDe(r: Rama) {
-  return r.categoria;
-}
-
 const DESCRIPCION: Record<string, string> = {
   seca: 'Rama seca: no tiene hojas y es puerta de entrada para hongos.',
   hijuelo: 'Hijuelo: nace debajo del injerto, es del portainjerto y no de tu limonero.',
   chupon: 'Chupón: brote vertical muy vigoroso que gasta energía y casi no da fruta.',
   adentro: 'Rama que crece hacia el centro y cierra la copa.',
+  codominante: 'Guía codominante: compite con la guía principal y forma una horqueta débil.',
+  cruzada: 'Rama cruzada: atraviesa la copa y roza a otras ramas.',
+  debil: 'Tallo débil: más fino que un lápiz, no va a dar buenas flores.',
 };
 
 export function inclinacion(rama: Rama, normal: THREE.Vector3) {
@@ -64,13 +64,17 @@ export function yemaDebajo(rama: Rama, t: number) {
   return rama.yemas.filter((y) => y.t < t).sort((a, b) => b.t - a.t)[0];
 }
 
-export function evaluarCorte({ rama, t, normal, prioritariasPendientes }: DatosCorte): Evaluacion {
+export function evaluarCorte({ rama, t, normal, prioritariasPendientes, especie }: DatosCorte): Evaluacion {
   const L = largoDe(rama);
-  const categoria = categoriaDe(rama);
+  const categoria = rama.categoria;
   const especial = categoria !== 'normal';
   const dCuello = distanciaAlCuello(rama, t);
   const tipoCorte: Evaluacion['tipoCorte'] = dCuello <= LIMITE_RALEO ? 'raleo' : 'despunte';
-  const estructura = categoria === 'normal' && rama.nivel === 1;
+  const floral = especie.tipo === 'floral';
+  const ornamental = especie.tipo === 'ornamental';
+  const lider = !especial && !!rama.esLider;
+  // Ramas principales: nacen del tronco o de la guía
+  const estructura = !especial && !lider && !!rama.padre && (rama.padre.nivel === 0 || !!rama.padre.esLider);
   const criterios: Criterio[] = [];
 
   // 1. Rama correcta (30)
@@ -88,9 +92,26 @@ export function evaluarCorte({ rama, t, normal, prioritariasPendientes }: DatosC
         puntos = 10;
         texto = `${DESCRIPCION[categoria]} Había que sacarla entera desde la base: si la despuntás, rebrota con más fuerza.`;
       }
-    } else if (estructura) {
+    } else if (lider) {
       puntos = 0;
-      texto = 'Es una rama principal, parte de la estructura del árbol. Cortarla desequilibra la copa y quita mucha producción.';
+      texto = 'Es la guía principal del árbol. Cortarla es descopar: pierde su forma y rebrota con ramas débiles.';
+    } else if (floral && rama.nivel === 1) {
+      puntos = tipoCorte === 'despunte' ? 30 : 8;
+      texto =
+        tipoCorte === 'despunte'
+          ? 'Tallo sano: en el rosal se acortan los tallos fuertes para que rebroten con más flores.'
+          : 'Es un tallo sano y fuerte. Conviene dejar entre 3 y 5 tallos así y solo acortarlos.';
+    } else if (floral) {
+      puntos = tipoCorte === 'despunte' ? 22 : 18;
+      texto = 'Brote lateral: acortarlo a 2 o 3 yemas es correcto en el rosal.';
+    } else if (estructura) {
+      puntos = ornamental ? (tipoCorte === 'raleo' ? 8 : 5) : 0;
+      texto = ornamental
+        ? 'Es una rama principal. En un ornamental solo se saca si molesta: cambia la forma natural del árbol.'
+        : 'Es una rama principal, parte de la estructura del árbol. Cortarla desequilibra la copa y quita mucha producción.';
+    } else if (ornamental) {
+      puntos = tipoCorte === 'raleo' ? 15 : 12;
+      texto = 'Rama sana. En los ornamentales se poda poco y respetando la forma natural: no era una prioridad.';
     } else if (rama.nivel === 2) {
       puntos = 10;
       texto = 'Rama sana y productiva. El limonero necesita poca poda: no era una prioridad.';
@@ -206,40 +227,44 @@ export function evaluarCorte({ rama, t, normal, prioritariasPendientes }: DatosC
     criterios.push({ nombre: 'Orientación', puntos, max: 15, texto });
   }
 
-  // 5. Reglas del limonero (10)
+  // 5. Reglas de la especie (10)
   {
     let puntos: number;
     let texto: string;
-    switch (categoria) {
-      case 'hijuelo':
+    const regla = especie.reglas[categoria];
+    if (especial) {
+      puntos = 10;
+      texto = regla ?? DESCRIPCION[categoria] ?? '';
+    } else if (lider) {
+      puntos = 0;
+      texto = 'Nunca se descopa un árbol: para bajar la altura se acortan ramas hasta una lateral.';
+    } else if (floral && rama.nivel === 1 && tipoCorte === 'despunte') {
+      const alto = Math.round(puntoEn(rama, t).y * 100);
+      if (alto >= 25 && alto <= 55) {
         puntos = 10;
-        texto = 'En los cítricos, todo lo que sale debajo del injerto se saca siempre.';
-        break;
-      case 'chupon':
-        puntos = 10;
-        texto = 'Sacar chupones deja la energía para las ramas que dan limones.';
-        break;
-      case 'seca':
-        puntos = 10;
-        texto = 'La madera seca es la prioridad número uno de cualquier poda.';
-        break;
-      case 'adentro':
-        puntos = 10;
-        texto = 'Aclarar un poco el centro mejora la luz y el aire, sin vaciarlo.';
-        break;
-      default:
-        if (estructura) {
-          puntos = 0;
-          texto = 'El limonero da fruta en toda la copa: cortar ramas principales es perder cosecha.';
-        } else if (prioritariasPendientes > 0) {
-          puntos = 3;
-          texto = `Todavía quedan ${prioritariasPendientes} ramas prioritarias (secas, hijuelos, chupones). Empezá por ellas.`;
-        } else {
-          puntos = 7;
-          texto = 'Ya sacaste lo prioritario. Recordá que el limonero necesita poca poda.';
-        }
+        texto = `El tallo quedó a ${alto} cm del suelo: ideal (entre 30 y 50 cm).`;
+      } else {
+        puntos = 4;
+        texto =
+          alto > 55
+            ? `El tallo quedó a ${alto} cm: muy largo. En la poda de invierno se deja entre 30 y 50 cm.`
+            : `El tallo quedó a ${alto} cm: muy corto, le va a costar rebrotar.`;
+      }
+    } else if (estructura) {
+      puntos = 0;
+      texto = ornamental
+        ? 'Sacar ramas principales sin motivo cambia la forma natural del árbol.'
+        : 'El limonero da fruta en toda la copa: cortar ramas principales es perder cosecha.';
+    } else if (prioritariasPendientes > 0) {
+      puntos = 3;
+      texto = `Todavía quedan ${prioritariasPendientes} ramas prioritarias. Empezá por ellas (usá la pista si no las encontrás).`;
+    } else {
+      puntos = 7;
+      texto = floral
+        ? 'Ya sacaste lo prioritario. Ahora acortá los tallos sanos a 30–50 cm sobre una yema hacia afuera.'
+        : `Ya sacaste lo prioritario. Recordá que ${especie.nombre.toLowerCase() === 'limonero' ? 'el limonero necesita' : 'los ornamentales necesitan'} poca poda.`;
     }
-    criterios.push({ nombre: 'Reglas del limonero', puntos, max: 10, texto });
+    criterios.push({ nombre: `Reglas ${especie.delNombre}`, puntos, max: 10, texto });
   }
 
   const total = criterios.reduce((s, c) => s + c.puntos, 0);

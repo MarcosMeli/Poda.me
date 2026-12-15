@@ -51,6 +51,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe6f5;
   .logo { flex-basis: 100%; margin: 0; }
   .barra { padding: .4rem .6rem; }
   .boton { font-size: .8rem; padding: .35rem .55rem; }
+  .boton .txt { display: none; }
   .marcador { top: auto; bottom: 2.9rem; left: .5rem; right: .5rem; grid-template-columns: repeat(4, 1fr); }
   .resultado { top: auto; bottom: 2.9rem; right: .5rem; left: .5rem; width: auto; max-height: 45dvh; }
   .angulo { bottom: 7rem; }

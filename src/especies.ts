@@ -1,0 +1,289 @@
+import * as THREE from 'three';
+import { type Apariencia, type Categoria, type Rama, crearConstructor, largoDe, ejeDe, puntoEn, radioEn, recorrer } from './arbol';
+
+export type TipoArbol = 'frutal' | 'ornamental' | 'floral';
+
+/** Todo lo que define a una especie en el juego: cómo crece, cómo se ve y sus reglas propias. */
+export interface Especie {
+  tipo: TipoArbol;
+  nombre: string;
+  /** "del limonero", "del liquidámbar", "del rosal" */
+  delNombre: string;
+  apariencia: Apariencia;
+  /** Altura a la que mira la cámara al empezar. */
+  alturaVista: number;
+  distanciaVista: number;
+  /** Máximo de copa que conviene sacar en una temporada. */
+  limiteCopa: number;
+  generar(semilla: number): Rama;
+  /** Por qué se saca cada tipo de rama, según la especie (criterio "Reglas de ..."). */
+  reglas: Partial<Record<Categoria, string>>;
+  /** Pistas para encontrar cada problema. */
+  pistas: Partial<Record<Categoria, string>>;
+}
+
+// ---------------------------------------------------------------- limonero
+
+function generarLimonero(semilla: number): Rama {
+  const { rnd, nueva, abrir, secar, agregarYemas } = crearConstructor(semilla);
+  const NIVELES = 4;
+  const crecer = (rama: Rama) => {
+    if (rama.nivel >= NIVELES) return;
+    const dir = ejeDe(rama);
+    const cantidad = rama.nivel === 0 ? 4 : 2 + Math.floor(rnd() * 2);
+    const largo = largoDe(rama);
+    for (let i = 0; i < cantidad; i++) {
+      const giro = (i / cantidad) * Math.PI * 2 + rnd() * 0.7;
+      const apertura = rama.nivel === 0 ? 0.85 + rnd() * 0.2 : 0.4 + rnd() * 0.4;
+      const t = rama.nivel === 0 ? 1 : 0.5 + rnd() * 0.45;
+      const nuevoLargo = rama.nivel === 0 ? 0.75 + rnd() * 0.15 : largo * (0.6 + rnd() * 0.15);
+      crecer(nueva(rama, t, abrir(dir, apertura, giro), nuevoLargo, radioEn(rama, t) * 0.75));
+    }
+  };
+
+  const tronco = nueva(null, 0, new THREE.Vector3(0, 1, 0), 0.7, 0.085);
+  tronco.radioPunta = 0.07;
+  crecer(tronco);
+  const principales = [...tronco.hijas];
+
+  // Hijuelos debajo del injerto
+  for (let i = 0; i < 2; i++) {
+    const ang = rnd() * Math.PI * 2;
+    nueva(tronco, 0.12 + i * 0.13, new THREE.Vector3(Math.cos(ang), 1.1, Math.sin(ang)), 0.4 + rnd() * 0.15, 0.016, 'hijuelo');
+  }
+  // Chupones sobre las ramas principales
+  [principales[0], principales[2]].forEach((p) => {
+    if (!p) return;
+    const t = 0.35 + rnd() * 0.25;
+    nueva(p, t, new THREE.Vector3(rnd() * 0.1 - 0.05, 1, rnd() * 0.1 - 0.05), 0.75, radioEn(p, t) * 0.5, 'chupon');
+  });
+  // Rama hacia adentro
+  {
+    const p = principales[1] ?? principales[0];
+    const pt = puntoEn(p, 0.65);
+    const d = new THREE.Vector3(-pt.x, 0, -pt.z).normalize();
+    d.y = 0.45;
+    nueva(p, 0.65, d, 0.5, radioEn(p, 0.65) * 0.5, 'adentro');
+  }
+  // Dos ramas secas
+  const nivel2: Rama[] = [];
+  recorrer(tronco, (r) => r.nivel === 2 && r.categoria === 'normal' && nivel2.push(r));
+  [nivel2[1], nivel2[Math.floor(nivel2.length * 0.6)]].forEach((r) => r && secar(r));
+
+  agregarYemas(tronco);
+  return tronco;
+}
+
+const LIMONERO: Especie = {
+  tipo: 'frutal',
+  nombre: 'Limonero',
+  delNombre: 'del limonero',
+  apariencia: {
+    colorCorteza: 0x6b4f36,
+    colorHoja: 0x2f7a35,
+    hoja: [0.05, 0.022],
+    hojasPorTramo: 7,
+    hojasDesdeNivel: 2,
+    fruto: 'limon',
+    injerto: 0.4,
+  },
+  alturaVista: 1.05,
+  distanciaVista: 2.3,
+  limiteCopa: 0.25,
+  generar: generarLimonero,
+  reglas: {
+    hijuelo: 'En los cítricos, todo lo que sale debajo del injerto se saca siempre.',
+    chupon: 'Sacar chupones deja la energía para las ramas que dan limones.',
+    seca: 'La madera seca es la prioridad número uno de cualquier poda.',
+    adentro: 'Aclarar un poco el centro mejora la luz y el aire, sin vaciarlo.',
+  },
+  pistas: {
+    seca: 'Hay una rama seca (gris, sin hojas). Sacala entera, cortando justo por fuera del cuello.',
+    hijuelo: 'Mirá la base del tronco: hay un hijuelo debajo del injerto. Sacalo desde su nacimiento.',
+    chupon: 'Hay un chupón: un brote verde, vertical y vigoroso. Sacalo entero junto a la rama que lo sostiene.',
+    adentro: 'Hay una rama que crece hacia el centro de la copa. Sacala desde su base para abrir el centro.',
+  },
+};
+
+// ---------------------------------------------------------------- liquidámbar (ornamental)
+
+function generarLiquidambar(semilla: number): Rama {
+  const { rnd, nueva, abrir, secar, agregarYemas } = crearConstructor(semilla);
+  const ARRIBA = new THREE.Vector3(0, 1, 0);
+
+  // Forma cónica natural: un tronco recto con una guía central y pisos de ramas laterales
+  const tronco = nueva(null, 0, ARRIBA, 1.0, 0.075);
+  tronco.radioPunta = 0.06;
+  const lider = nueva(tronco, 1, new THREE.Vector3(rnd() * 0.04 - 0.02, 1, rnd() * 0.04 - 0.02), 1.0, 0.05);
+  lider.esLider = true;
+  lider.radioPunta = 0.018;
+
+  const laterales: Rama[] = [];
+  const piso = (padre: Rama, t: number, cantidad: number, largo: number, giro0: number) => {
+    for (let i = 0; i < cantidad; i++) {
+      const giro = giro0 + (i / cantidad) * Math.PI * 2 + rnd() * 0.4;
+      const d = abrir(ejeDe(padre), 1.05 + rnd() * 0.2, giro, 0.15);
+      const r = nueva(padre, t, d, largo * (0.85 + rnd() * 0.3), radioEn(padre, t) * 0.5);
+      laterales.push(r);
+      // ramas secundarias
+      const n = 2 + Math.floor(rnd() * 2);
+      for (let k = 0; k < n; k++) {
+        const tk = 0.4 + (k / n) * 0.5 + rnd() * 0.1;
+        const dk = abrir(ejeDe(r), 0.5 + rnd() * 0.3, rnd() * Math.PI * 2, 0.15);
+        nueva(r, tk, dk, largoDe(r) * (0.45 + rnd() * 0.15), radioEn(r, tk) * 0.65);
+      }
+    }
+  };
+  piso(tronco, 0.72, 3, 0.75, 0);
+  piso(tronco, 0.95, 3, 0.65, 1);
+  piso(lider, 0.3, 3, 0.5, 2);
+  piso(lider, 0.62, 3, 0.36, 0.5);
+  piso(lider, 0.88, 2, 0.22, 1.5);
+
+  // Guía codominante: compite con la guía principal desde el mismo punto
+  nueva(tronco, 0.99, new THREE.Vector3(0.22, 1, 0.1), 0.85, 0.032, 'codominante');
+  // Rebrotes de raíz al pie del tronco
+  for (let i = 0; i < 2; i++) {
+    const ang = rnd() * Math.PI * 2;
+    nueva(tronco, 0.03 + i * 0.05, new THREE.Vector3(Math.cos(ang) * 0.6, 1, Math.sin(ang) * 0.6), 0.45, 0.012, 'hijuelo');
+  }
+  // Chupón sobre una rama baja
+  {
+    const p = laterales[0];
+    nueva(p, 0.45, new THREE.Vector3(0.03, 1, -0.02), 0.6, radioEn(p, 0.45) * 0.55, 'chupon');
+  }
+  // Rama cruzada: sale de una lateral y vuelve atravesando la copa
+  {
+    const p = laterales[4];
+    const pt = puntoEn(p, 0.5);
+    const d = new THREE.Vector3(-pt.x, 0.2, -pt.z).normalize();
+    nueva(p, 0.5, d, 0.6, radioEn(p, 0.5) * 0.55, 'cruzada');
+  }
+  // Una rama secundaria seca
+  {
+    const p = laterales[2];
+    const h = p.hijas.find((x) => x.categoria === 'normal');
+    if (h) secar(h);
+  }
+
+  agregarYemas(tronco, 0.08);
+  return tronco;
+}
+
+const LIQUIDAMBAR: Especie = {
+  tipo: 'ornamental',
+  nombre: 'Liquidámbar',
+  delNombre: 'del liquidámbar',
+  apariencia: {
+    colorCorteza: 0x5d5249,
+    colorHoja: 0x3f8f3a,
+    hoja: [0.055, 0.04],
+    hojasPorTramo: 6,
+    hojasDesdeNivel: 1,
+    fruto: null,
+    injerto: null,
+  },
+  alturaVista: 1.3,
+  distanciaVista: 2.6,
+  limiteCopa: 0.25,
+  generar: generarLiquidambar,
+  reglas: {
+    codominante: 'Dos guías del mismo grosor forman una horqueta débil que se parte con el viento. Se deja una sola guía.',
+    hijuelo: 'Los rebrotes de raíz le quitan energía al árbol y desarman su forma. Se sacan al ras del suelo.',
+    chupon: 'Los chupones arruinan la forma natural del árbol y suelen quedar mal sujetos.',
+    cruzada: 'Una rama que atraviesa la copa roza a las demás y les lastima la corteza.',
+    seca: 'La madera seca se saca primero: puede caerse y es entrada para hongos.',
+  },
+  pistas: {
+    codominante: 'Mirá la punta del árbol: hay dos guías compitiendo. Sacá la más débil o torcida desde su base.',
+    hijuelo: 'Hay rebrotes de raíz al pie del tronco. Sacalos desde donde nacen.',
+    chupon: 'Hay un chupón vertical sobre una de las ramas bajas. Sacalo entero junto a la rama.',
+    cruzada: 'Hay una rama que vuelve hacia el centro y cruza la copa. Sacala desde su base.',
+    seca: 'Hay una rama seca (gris, sin hojas). Sacala entera, cortando por fuera del cuello.',
+  },
+};
+
+// ---------------------------------------------------------------- rosal (floral)
+
+function generarRosal(semilla: number): Rama {
+  const { rnd, nueva, abrir, secar, agregarYemas } = crearConstructor(semilla);
+  const ARRIBA = new THREE.Vector3(0, 1, 0);
+
+  // Corona: la base leñosa de donde salen los tallos (no se corta)
+  const corona = nueva(null, 0, ARRIBA, 0.1, 0.04);
+  corona.radioPunta = 0.036;
+
+  const tallo = (giro: number, apertura: number, largo: number, radio: number, categoria: Categoria = 'normal') => {
+    const d = abrir(ARRIBA, apertura, giro, 0);
+    const r = nueva(corona, 0.92 + rnd() * 0.08, d, largo, radio, categoria);
+    r.radioPunta = radio * 0.7;
+    return r;
+  };
+
+  // Tallos sanos en forma de vaso abierto, con brotes laterales florecidos
+  const sanos: Rama[] = [];
+  for (let i = 0; i < 5; i++) {
+    const r = tallo((i / 5) * Math.PI * 2 + rnd() * 0.3, 0.3 + rnd() * 0.15, 0.75 + rnd() * 0.25, 0.011 + rnd() * 0.002);
+    sanos.push(r);
+    const n = 2 + Math.floor(rnd() * 2);
+    for (let k = 0; k < n; k++) {
+      const tk = 0.55 + (k / n) * 0.4;
+      nueva(r, tk, abrir(ejeDe(r), 0.6 + rnd() * 0.3, rnd() * Math.PI * 2, 0.25), 0.18 + rnd() * 0.1, radioEn(r, tk) * 0.6);
+    }
+  }
+  // Un tallo seco
+  secar(tallo(1.1, 0.45, 0.6, 0.01));
+  // Dos tallos débiles, más finos que un lápiz
+  tallo(2.6, 0.55, 0.45, 0.0045, 'debil');
+  tallo(4.4, 0.5, 0.4, 0.004, 'debil');
+  // Un tallo que cruza el centro del arbusto
+  {
+    const r = tallo(5.5, 0.15, 0.7, 0.009, 'adentro');
+    const d = new THREE.Vector3(-r.fin.x, 0, -r.fin.z).normalize().multiplyScalar(0.55);
+    d.y = 1;
+    r.fin.copy(r.inicio).addScaledVector(d.normalize(), 0.7);
+  }
+  // Rebrote del portainjerto, debajo del injerto
+  nueva(corona, 0.2, new THREE.Vector3(0.9, 0.6, 0.3), 0.5, 0.006, 'hijuelo');
+
+  agregarYemas(corona, 0.065);
+  return corona;
+}
+
+const ROSAL: Especie = {
+  tipo: 'floral',
+  nombre: 'Rosal',
+  delNombre: 'del rosal',
+  apariencia: {
+    colorCorteza: 0x4f6b2e,
+    colorHoja: 0x2e6b2a,
+    hoja: [0.032, 0.02],
+    hojasPorTramo: 6,
+    hojasDesdeNivel: 1,
+    fruto: 'flor',
+    colorFlor: 0xd81b60,
+    injerto: 0.55,
+  },
+  alturaVista: 0.5,
+  distanciaVista: 1.5,
+  limiteCopa: 0.75,
+  generar: generarRosal,
+  reglas: {
+    seca: 'En los rosales, los tallos secos o ennegrecidos se sacan desde la base.',
+    debil: 'Los tallos más finos que un lápiz no dan buenas flores: se sacan desde la base.',
+    adentro: 'El rosal se forma como un vaso abierto: los tallos que cruzan el centro se sacan.',
+    hijuelo: 'Los rebrotes que salen debajo del injerto son del portainjerto: se sacan siempre.',
+  },
+  pistas: {
+    seca: 'Hay un tallo seco (gris, sin hojas). Sacalo desde la base.',
+    debil: 'Hay tallos muy finos, más delgados que un lápiz. Sacalos desde la base.',
+    adentro: 'Hay un tallo que cruza el centro del rosal. Sacalo desde la base para abrir el vaso.',
+    hijuelo: 'Mirá debajo del injerto: hay un rebrote del portainjerto. Sacalo desde donde nace.',
+  },
+};
+
+export const ESPECIES: Record<TipoArbol, Especie> = {
+  frutal: LIMONERO,
+  ornamental: LIQUIDAMBAR,
+  floral: ROSAL,
+};

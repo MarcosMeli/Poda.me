@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import './estilos.css';
 import { crearEscena } from './escena';
-import { ArbolVisual, distanciaAlCuello, generarLimonero, largoDe, puntoEn, radioEn, type Rama } from './arbol';
+import { ArbolVisual, distanciaAlCuello, largoDe, puntoEn, radioEn, type Rama } from './arbol';
+import { ESPECIES, type Especie, type TipoArbol } from './especies';
 import { evaluarCorte, type Evaluacion } from './evaluacion';
 import { Interaccion, type Estado } from './interaccion';
 import { Tijera } from './tijera';
@@ -16,9 +17,9 @@ enRedimension((a) => tijera.ajustar(a));
 // ---------- estado del juego ----------
 
 const COSTO_PISTA = 5;
-const LIMITE_COPA = 0.25;
 
 let arbol: ArbolVisual;
+let especie: Especie = ESPECIES.frutal;
 let puntos = 0;
 let cortes = 0;
 let volumenQuitado = 0;
@@ -26,9 +27,16 @@ let terminado = false;
 const cayendo: { obj: THREE.Object3D; vel: number; giro: THREE.Vector3 }[] = [];
 let pista: { malla: THREE.Mesh; hasta: number } | null = null;
 
-function nuevoArbol(semilla = 7) {
+function nuevoArbol(semilla = 7, tipo?: TipoArbol) {
   if (arbol) escena.remove(arbol.grupo);
-  arbol = new ArbolVisual(generarLimonero(semilla));
+  if (tipo) {
+    especie = ESPECIES[tipo];
+    // Encuadre inicial según el tamaño de la planta
+    controles.target.set(0, especie.alturaVista, 0);
+    camara.position.set(especie.distanciaVista * 0.2, Math.max(1.2, especie.alturaVista + 0.5), especie.distanciaVista);
+    controles.update();
+  }
+  arbol = new ArbolVisual(especie.generar(semilla), especie.apariencia);
   escena.add(arbol.grupo);
   arbol.mostrarFollaje($('#btn-follaje').getAttribute('aria-pressed') === 'true');
   puntos = 0;
@@ -36,6 +44,7 @@ function nuevoArbol(semilla = 7) {
   volumenQuitado = 0;
   terminado = false;
   $('#resultado').hidden = true;
+  $('#aviso').hidden = true;
   actualizarMarcador();
   actualizarAyuda(interaccion?.estado ?? { tipo: 'apuntando' });
 }
@@ -49,7 +58,7 @@ function actualizarMarcador() {
   const pct = volumenQuitado / arbol.volumenCopa;
   const podado = $('#podado');
   podado.textContent = `${Math.round(pct * 100)}%`;
-  podado.style.color = pct > LIMITE_COPA ? 'var(--mal)' : '';
+  podado.style.color = pct > especie.limiteCopa ? 'var(--mal)' : '';
 }
 
 const esTactil = matchMedia('(pointer: coarse)').matches;
@@ -118,7 +127,7 @@ function mostrarResultado(ev: Evaluacion, extra?: string) {
 
 function alCortar(rama: Rama, t: number, normal: THREE.Vector3) {
   const pendientes = arbol.ramasPrioritariasPendientes().filter((r) => r !== rama).length;
-  const ev = evaluarCorte({ rama, t, normal, prioritariasPendientes: pendientes });
+  const ev = evaluarCorte({ rama, t, normal, prioritariasPendientes: pendientes, especie });
   const { caidos, volumenQuitado: vol } = arbol.cortar(rama, t, normal);
   tijera.cortar();
   quitarPista();
@@ -137,12 +146,13 @@ function alCortar(rama: Rama, t: number, normal: THREE.Vector3) {
   const despues = volumenQuitado / arbol.volumenCopa;
   let extra: string | undefined;
   let total = ev.total;
-  if (despues > LIMITE_COPA) {
+  const limite = Math.round(especie.limiteCopa * 100);
+  if (despues > especie.limiteCopa) {
     total = Math.max(0, total - 20);
     extra =
-      antes <= LIMITE_COPA
-        ? `Te pasaste del 25% de la copa en esta temporada (−20). Una poda excesiva estresa al limonero y provoca chupones.`
-        : `Seguís por encima del 25% de la copa (−20).`;
+      antes <= especie.limiteCopa
+        ? `Te pasaste del ${limite}% de la planta en esta temporada (−20). Una poda excesiva la estresa y provoca rebrotes débiles.`
+        : `Seguís por encima del ${limite}% de la planta (−20).`;
   }
   puntos += total;
   cortes++;
@@ -163,13 +173,6 @@ const interaccion = new Interaccion(canvas, camara, controles, escena, () => arb
 
 // ---------- pista ----------
 
-const TEXTO_PISTA: Record<string, string> = {
-  seca: 'Hay una rama seca (gris, sin hojas). Sacala entera, cortando justo por fuera del cuello.',
-  hijuelo: 'Mirá la base del tronco: hay un hijuelo debajo del injerto. Sacalo desde su nacimiento.',
-  chupon: 'Hay un chupón: un brote verde, vertical y vigoroso. Sacalo entero junto a la rama que lo sostiene.',
-  adentro: 'Hay una rama que crece hacia el centro de la copa. Sacala desde su base para abrir el centro.',
-};
-
 function quitarPista() {
   if (!pista) return;
   (pista.malla.material as THREE.MeshStandardMaterial).emissive.setHex(0x000000);
@@ -179,7 +182,11 @@ function quitarPista() {
 $('#btn-pista').addEventListener('click', () => {
   const sig = arbol.ramasPrioritariasPendientes()[0];
   if (!sig) {
-    aviso('No quedan ramas prioritarias. El limonero necesita poca poda: ¡ya casi está!');
+    aviso(
+      especie.tipo === 'floral'
+        ? 'No quedan tallos para sacar. Ahora acortá los tallos sanos a 30–50 cm, sobre una yema que mire hacia afuera.'
+        : `No quedan ramas prioritarias. ${especie.nombre === 'Limonero' ? 'El limonero necesita' : 'Los ornamentales necesitan'} poca poda: ¡ya casi está!`,
+    );
     return;
   }
   quitarPista();
@@ -192,7 +199,7 @@ $('#btn-pista').addEventListener('click', () => {
   interaccion.marcar(sig, t);
   puntos = Math.max(0, puntos - COSTO_PISTA);
   actualizarMarcador();
-  aviso(`💡 ${TEXTO_PISTA[sig.categoria]} (−${COSTO_PISTA} puntos)`, 5000);
+  aviso(`💡 ${especie.pistas[sig.categoria] ?? 'Revisá la rama resaltada.'} (−${COSTO_PISTA} puntos)`, 5000);
 });
 
 // ---------- botones ----------
@@ -207,7 +214,23 @@ $('#btn-reiniciar').addEventListener('click', () => {
   interaccion.cancelar();
   nuevoArbol(Math.floor(Math.random() * 10000));
 });
-$('#tipo-arbol').addEventListener('change', () => nuevoArbol(Math.floor(Math.random() * 10000)));
+$('#tipo-arbol').addEventListener('change', (e) => {
+  interaccion.cancelar();
+  nuevoArbol(7, (e.target as HTMLSelectElement).value as TipoArbol);
+});
+
+// Pantalla completa (en iPhone Safari no está disponible para páginas web)
+const btnPantalla = $<HTMLButtonElement>('#btn-pantalla');
+if (!document.fullscreenEnabled) btnPantalla.hidden = true;
+btnPantalla.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => aviso('Tu navegador no permite pantalla completa.'));
+});
+document.addEventListener('fullscreenchange', () => {
+  const dentro = !!document.fullscreenElement;
+  btnPantalla.innerHTML = dentro ? '⤡<span class="txt"> Salir</span>' : '⛶<span class="txt"> Pantalla completa</span>';
+  btnPantalla.title = dentro ? 'Salir de pantalla completa' : 'Pantalla completa';
+});
 $('#btn-cortar').addEventListener('click', () => interaccion.cortar());
 $('#btn-cancelar').addEventListener('click', () => interaccion.cancelar());
 $('#btn-cerrar-resultado').addEventListener('click', () => ($('#resultado').hidden = true));
@@ -216,7 +239,7 @@ canvas.addEventListener('pointerdown', () => ($('#resultado').hidden = true));
 
 // ---------- bucle ----------
 
-nuevoArbol();
+nuevoArbol(7, 'frutal');
 
 iniciar((dt) => {
   tijera.actualizar(dt);
